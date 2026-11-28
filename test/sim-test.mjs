@@ -25,6 +25,10 @@ const inp = (g, id, o, n = 1) => { for (let i = 0; i < n; i++) g.handleInput(id,
 console.log('Nombres');
 check('limpia caracteres peligrosos', sanitizeName('<b>Fede</b>&"') === 'bFede/b', sanitizeName('<b>Fede</b>&"'));
 check('recorta a 14 y usa Jugador si está vacío', sanitizeName('x'.repeat(40)).length === 14 && sanitizeName('   ') === 'Jugador');
+const malos = ['PuTo', 'puuuto', 'p.u.t.o', 'm13rda', 'puto99', 'xXfuckXx', 'Hijo de puta'];
+check('cambia las malas palabras por Jugador', malos.every((n) => sanitizeName(n) === 'Jugador'), malos.filter((n) => sanitizeName(n) !== 'Jugador').join());
+const buenos = ['Vergara', 'Disputa', 'Computo', 'Cassandra', 'Fede99', 'Analia', 'Penelope'];
+check('no bloquea nombres normales', buenos.every((n) => sanitizeName(n) === n), buenos.filter((n) => sanitizeName(n) !== n).join());
 
 console.log('Movimiento');
 {

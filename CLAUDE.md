@@ -55,6 +55,12 @@ Dentro de `public/index.html`, buscá por nombre: `drawWarlockFrame` / `createWa
 - Si cambian los mensajes cliente↔servidor: subir `PROTOCOL_VERSION` en `shared.js`.
 - **Idiomas (es/en):** todos los textos están en la tabla `I18N` de `public/index.html` (función `t(clave)`; en el HTML, `data-i18n`). Se elige por el idioma del navegador y hay botón 🌐. Los avisos del servidor (`toast`) mandan una clave (`k`) y datos (`a`), no texto: la traducción `srv.<clave>` está en la tabla. Todo texto nuevo va en los dos idiomas.
 
+## Crazy Games
+Es el mismo juego: `IS_CRAZY` en `public/index.html` (dominio de Crazy Games, o `?cg=1` para verlo en local) oculta el botón de pantalla completa
+y el link a `info.html`, y achica la pantalla de inicio en ventanas chicas. Desde su dominio se conecta a Cloudflare/Oracle.
+Carpeta para subir: `.\crazygames\empaquetar.ps1` → `dist\crazygames`. Al cambiar el juego (sobre todo `PROTOCOL_VERSION`) hay que subirla de nuevo.
+El filtro de nombres está en `sanitizeName` (`src/sim.js`) y vale para todos.
+
 ## Interfaz con imágenes (`public/ui/`)
 Marcos, casillas, íconos y alas hechos con IA (fondo magenta recortado). La "skin" está en un bloque de CSS al final de `<style>` en `public/index.html`
 ("Skin nueva de la interfaz"), **solo para escritorio** (`body:not(.touch)`); el celular conserva su disposición y solo usa los íconos nuevos.

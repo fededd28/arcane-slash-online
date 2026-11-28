@@ -10,3 +10,6 @@ HISTORIAL.md
 antigravity-deploy*
 id_ed25519*
 id_rsa*
+
+# Paquete para Crazy Games (se genera con crazygames/empaquetar.ps1)
+dist/

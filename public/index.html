@@ -211,6 +211,10 @@
  }
  .hud-btns button:hover { border-color: var(--gold); background: var(--gold-soft); }
  #fullscreen-btn.locked { border-color: #3fb950; color: #56d364; background: rgba(63, 185, 80, 0.12); }
+body.cg #fullscreen-btn { display: none !important; }
+body.cg:not(.touch) .start-card.panel { width: 1000px; max-width: none; max-height: none; overflow: visible; flex: none; }
+body.cg:not(.touch) .start-grid { grid-template-columns: 340px 1fr; }
+body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(138, 106, 48, 0.5); padding: 0 0 0 26px; }
 
  /* Estado de combate (petrificado / bloqueo) y aviso de hechizo armado */
  #combat-banner {
@@ -1496,6 +1500,20 @@
  return matchMedia('(pointer: coarse)').matches || ('ontouchstart' in window && !matchMedia('(any-hover: hover)').matches);
  })();
  document.body.classList.toggle('touch', IS_TOUCH);
+// Abierto desde Crazy Games: sin botón de pantalla completa ni links afuera (?cg=1 sirve para verlo en local)
+const FROM_CRAZY = /(^|\.)crazygames(\.[a-z]+)+$/.test(location.hostname);
+const IS_CRAZY = FROM_CRAZY || new URLSearchParams(location.search).get('cg') === '1';
+document.body.classList.toggle('cg', IS_CRAZY);
+// En las ventanas chicas de Crazy Games (desde 821×462) la pantalla de inicio se achica para entrar entera
+if (IS_CRAZY && !IS_TOUCH) {
+  const card = document.querySelector('.start-card');
+  const fitStart = () => {
+    if (!card.offsetHeight) return; // oculta
+    card.style.zoom = Math.min(1, (innerWidth - 16) / card.offsetWidth, (innerHeight - 16) / card.offsetHeight);
+  };
+  new ResizeObserver(fitStart).observe(card);
+  addEventListener('resize', fitStart);
+}
  // En escritorio, vida y maná van pegadas sobre la barra de hechizos, a cada lado del adorno del medio
  if (!IS_TOUCH) document.getElementById('spellbar').appendChild(document.getElementById('vitals'));
  // viewSize = alto visible en horizontal; en vertical es el ANCHO visible (así no se ve gigante ni angosto)
@@ -3226,7 +3244,7 @@ const tk = (a) => `<span class="kc kc-s">${keyName(bindings[a])}</span>`;
  ? `<path d="M10 1.5 V11 H1.5 V10 A8.5 8.5 0 0 1 10 1.5 Z" fill="#d4a64a"/>`
  : `<path d="M10 1.5 V11 H18.5 V10 A8.5 8.5 0 0 0 10 1.5 Z" fill="#d4a64a"/>`) +
  `<path d="M10 1.5 V11 M1.5 11 H18.5" stroke="#4b5566" stroke-width="1" fill="none"/></svg>`;
- const hex = (n) => '#' + n.toString(16).padStart(6, '0'); const moreLink = `<a class="g-more" href="info.html" target="_blank" rel="noopener">${t('help.more')}</a>`;
+ const hex = (n) => '#' + n.toString(16).padStart(6, '0'); const moreLink = IS_CRAZY ? '' : `<a class="g-more" href="info.html" target="_blank" rel="noopener">${t('help.more')}</a>`;
  const ICO_PNG = { petrify: 'ico-spell1', spectral: 'ico-spell2', cataclysm: 'ico-spell3', dispel: 'ico-spell4', sword: 'ico-sword', shield: 'ico-shield', 'potion-hp': 'ico-potion-hp', 'potion-mp': 'ico-potion-mp', dash: 'ico-dash' };
  const ico = (name) => (ICO_PNG[name] ? `<img class="ico" src="ui/${ICO_PNG[name]}.png" alt="" draggable="false">` : `<svg class="ico"><use href="#ico-${name}"/></svg>`);
  const tile = (icon, name, keysHtml, accent) =>
@@ -3648,7 +3666,7 @@ function onSnapshot(s) {
  // Al abrir se mide el ping y la gente de cada uno: se usa el de menor ping, salvo que tenga muy poca gente
  // y el otro tenga más (con ping aceptable). Si uno no conecta o se cae, se pasa al otro.
  const SERVER_HOSTS = { oracle: 'arcaneslash.duckdns.org', cloudflare: 'arcane-slash.fededd28.workers.dev' };
- const MULTI = Object.values(SERVER_HOSTS).includes(location.hostname); // en localhost se usa el servidor local
+ const MULTI = FROM_CRAZY || Object.values(SERVER_HOSTS).includes(location.hostname); // en localhost se usa el servidor local
  const FEW_PLAYERS = 4;
  const OK_PING_MS = 250;
  const SW_COOLDOWN_MS = 120000;

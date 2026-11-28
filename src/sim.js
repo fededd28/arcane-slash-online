@@ -23,10 +23,29 @@ const SHIELD_PUSH_DIST = 0.6; // cuánto (poco)
 const r2 = (v) => Math.round(v * 100) / 100;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
+// Filtro de malas palabras para los nombres (lo pide Crazy Games). BAD_ANYWHERE se busca dentro del nombre;
+// BAD_WORDS solo como palabra suelta, para no bloquear nombres como "Vergara" o "Disputa".
+const BAD_ANYWHERE = ['mierda', 'pelotud', 'boludo', 'hijodeput', 'conchatu', 'chupapij', 'pedofil', 'violador',
+  'hitler', 'fuck', 'shit', 'bitch', 'cunt', 'whore', 'nigger', 'nigga', 'faggot', 'pedophil', 'porn'];
+const BAD_WORDS = new Set(['puto', 'puta', 'putos', 'putas', 'trolo', 'forro', 'culo', 'culiado', 'pija', 'verga', 'concha',
+  'pene', 'pito', 'teta', 'tetas', 'sexo', 'hdp', 'lpm', 'ptm', 'mogolico', 'nazi', 'kkk', 'ass', 'asshole', 'cock', 'dick',
+  'slut', 'cum', 'sex', 'rape', 'tits', 'retard']);
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', '@': 'a', $: 's', '!': 'i' };
+
+function isBadName(name) {
+  const base = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // dos lecturas: números como letras ("m13rda") o como separadores ("puto99")
+  return [base.replace(/[013457@$!]/g, (c) => LEET[c]), base].some((v) => {
+    const words = v.replace(/([a-z])\1{2,}/g, '$1').split(/[^a-z]+/).filter(Boolean);
+    const joined = words.join('');
+    return BAD_WORDS.has(joined) || words.some((w) => BAD_WORDS.has(w)) || BAD_ANYWHERE.some((b) => joined.includes(b));
+  });
+}
+
 export function sanitizeName(raw) {
   let s = typeof raw === 'string' ? raw : '';
   s = s.replace(/[\u0000-\u001f\u007f<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
-  return s || 'Jugador';
+  return s && !isBadName(s) ? s : 'Jugador';
 }
 
 export class Game {
