@@ -212,6 +212,9 @@
  .hud-btns button:hover { border-color: var(--gold); background: var(--gold-soft); }
  #fullscreen-btn.locked { border-color: #3fb950; color: #56d364; background: rgba(63, 185, 80, 0.12); }
 body.cg #fullscreen-btn { display: none !important; }
+body.cg:not(.touch) :is(#left-col, #minimap-box, #spellbar, #tutorial) { zoom: var(--hud, 1); }
+/* en ventanas bajas el tutorial va arriba, para no tapar a tu guerrero */
+@media (max-height: 700px) { body.cg:not(.touch) #tutorial { top: 10px; bottom: auto; } }
 body.cg:not(.touch) .start-card.panel { width: 1000px; max-width: none; max-height: none; overflow: visible; flex: none; }
 body.cg:not(.touch) .start-grid { grid-template-columns: 340px 1fr; }
 body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(138, 106, 48, 0.5); padding: 0 0 0 26px; }
@@ -1513,6 +1516,10 @@ if (IS_CRAZY && !IS_TOUCH) {
   };
   new ResizeObserver(fitStart).observe(card);
   addEventListener('resize', fitStart);
+  // Y los paneles del juego (clasificación, minimapa, tutorial y barra) también, para que tapen menos
+  const fitHud = () => document.body.style.setProperty('--hud', Math.max(0.76,Math.min(1, innerWidth / 1216, innerHeight / 684)));
+  fitHud();
+  addEventListener('resize', fitHud);
 }
  // En escritorio, vida y maná van pegadas sobre la barra de hechizos, a cada lado del adorno del medio
  if (!IS_TOUCH) document.getElementById('spellbar').appendChild(document.getElementById('vitals'));
