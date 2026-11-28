@@ -35,7 +35,8 @@ app.get('/status', (_req, res) => {
   res.json({ players });
 });
 
-app.use(express.static(path.join(__dirname, '..', 'public')));
+// extensions: para que /info abra info.html, como en Cloudflare
+app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'] }));
 
 app.use((_req, res) => {
   res.status(404).send('No encontrado');
