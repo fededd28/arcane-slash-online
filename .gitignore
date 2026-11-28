@@ -14,3 +14,5 @@ id_rsa*
 # Paquete para Crazy Games (se genera con crazygames/empaquetar.ps1)
 dist/
 crazygames/videos/
+# Material juntado para subir a Crazy Games (no va a git)
+envio-crazygames/
