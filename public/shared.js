@@ -35,6 +35,9 @@ export const BOT_POTION_INTERVAL = 0.5;
 export const BOT_HP_POTION_REACT = 0.7;
 export const BOT_HP_POTION_REACT_COMBO = 0.4;
 export const BOT_COMBO_WINDOW = 4; // segundos sin recibir golpes para que se corte el combo
+// Bot a la defensiva (no ataca: se aleja, toma pociones y se saca el petrificado). Fracciones de la vida máxima
+export const BOT_DEFEND_HP = 0.65; // entra si baja de esto
+export const BOT_RECOVER_HP = 0.9; // vuelve a atacar al recuperarse hasta esto (petrificado y por debajo, también se defiende)
 
 export const CHARACTER_RADIUS = 0.38;
 export const BASE_SPEED = 5.2;

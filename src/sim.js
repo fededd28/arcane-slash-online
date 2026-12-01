@@ -5,7 +5,7 @@
 import {
   TICK_DT, MAX_HP, MAX_MP, LEADER_HP_BONUS, LEADER_MP_BONUS, SPELLS, SCORE, OBSTACLES, HALF_MAP, ORB_COUNT, SPAWN_POINTS, PLAYER_COLORS,
   SPELL_GLOBAL_INTERVAL, SPELL_MISS_INTERVAL, MELEE_INTERVAL, MELEE_DAMAGE, POTION_COOLDOWN_TOTAL, POTION_HP_AMOUNT,
-  POTION_MP_AMOUNT, RESPAWN_TIME, BOT_POTION_INTERVAL, BOT_HP_POTION_REACT, BOT_HP_POTION_REACT_COMBO, BOT_COMBO_WINDOW, CHARACTER_RADIUS, BASE_SPEED,
+  POTION_MP_AMOUNT, RESPAWN_TIME, BOT_POTION_INTERVAL, BOT_HP_POTION_REACT, BOT_HP_POTION_REACT_COMBO, BOT_COMBO_WINDOW, BOT_DEFEND_HP, BOT_RECOVER_HP, CHARACTER_RADIUS, BASE_SPEED,
   clamp, resolveEnvironmentCollisions, separatePair, stepPlayerMovement, dirFromVector
 } from '../public/shared.js';
 
@@ -541,6 +541,12 @@ export class Game {
       }
     }
 
+    // A la defensiva: lo están castigando. Primero se cura; vuelve a atacar recién cuando casi recuperó la vida
+    const wasDefending = ai.defending;
+    if (b.hp >= b.maxHp * BOT_RECOVER_HP) ai.defending = false;
+    else if (b.hp < b.maxHp * BOT_DEFEND_HP || b.imm > 0) ai.defending = true;
+    if (ai.defending !== wasDefending) ai.aiChangeTimer = 0; // cambia de rumbo enseguida
+
     // Rival más cercano (humanos hasta 18, bots hasta 24)
     let target = null;
     let nearestDist = Infinity;
@@ -555,7 +561,14 @@ export class Game {
     ai.aiChangeTimer -= dt;
     if (ai.aiChangeTimer <= 0) {
       ai.aiChangeTimer = 0.7 + Math.random() * 1.2;
-      if (target) {
+      if (target && ai.defending) {
+        // Se escapa en zigzag (más difícil de apuntar); cerca del borde vuelve hacia el centro
+        ai.aiChangeTimer = 0.35 + Math.random() * 0.45;
+        const nearEdge = Math.max(Math.abs(b.x), Math.abs(b.y)) > HALF_MAP - 6;
+        const away = nearEdge ? Math.atan2(-b.y, -b.x) : Math.atan2(b.y - target.y, b.x - target.x);
+        ai.moveAngle = away + (Math.random() - 0.5) * 1.8;
+        if (nearestDist < 6.5 && Math.random() < 0.25) ai.blockTimer = 0.9;
+      } else if (target) {
         const toTarget = Math.atan2(target.y - b.y, target.x - b.x);
         if (nearestDist > 4.5) {
           ai.moveAngle = toTarget + (Math.random() - 0.5) * 0.55;
@@ -586,8 +599,8 @@ export class Game {
       b.dir = dirFromVector(target.x - b.x, target.y - b.y, b.dir);
     }
 
-    // Ataques
-    if (target && b.imm <= 0) {
+    // Ataques (a la defensiva no ataca: así tampoco se le traba el Disipar con la espera de otro hechizo)
+    if (target && b.imm <= 0 && !ai.defending) {
       if (nearestDist <= CHARACTER_RADIUS * 2 + 0.55 && ai.meleeCooldown <= 0) {
         ai.meleeCooldown = MELEE_INTERVAL + 0.25;
         b.swingT = 0.24;

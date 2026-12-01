@@ -233,6 +233,30 @@ console.log('Los bots toman la poción de vida apenas les pegan');
   check('pero toma a los ~0,4 s (más rápido que la primera vez)', bot.hp > h2, 'hp=' + bot.hp);
 }
 
+console.log('Bots a la defensiva');
+{
+  const g = arena(); g.__seq = 0;
+  const p = g.addPlayer('P', 0); place(p, 0, 0);
+  const bot = g.addBot(); place(bot, 1, 0); bot.mp = 300;
+  const ready = () => { bot.ai.spellCooldown = 0; bot.ai.meleeCooldown = 0; bot.ai.blockTimer = 0; };
+  ready(); bot.hp = 100; bot.ai.reactAt = 1e9; // sin pociones, para que siga con poca vida
+  const hp0 = p.hp; const mp0 = bot.mp;
+  g.update(TICK_DT);
+  check('con poca vida no pega ni tira hechizos', p.hp === hp0 && bot.mp === mp0, 'hp=' + p.hp + ' mp=' + bot.mp);
+  const d0 = Math.hypot(bot.x - p.x, bot.y - p.y);
+  run(g, 1);
+  check('y se aleja del rival', Math.hypot(bot.x - p.x, bot.y - p.y) > d0 + 1.5);
+  place(bot, 1, 0); ready(); bot.hp = bot.maxHp * 0.8;
+  g.update(TICK_DT);
+  check('a media recuperación (80%) sigue sin atacar', p.hp === hp0 && bot.mp === mp0);
+  place(bot, 1, 0); ready(); bot.hp = bot.maxHp * 0.95;
+  g.update(TICK_DT);
+  check('casi lleno vuelve a atacar', p.hp < hp0, 'hp=' + p.hp);
+  place(bot, 1, 0); ready(); bot.hp = bot.maxHp * 0.8; bot.imm = 6; bot.ai.cleanseDelay = 0.1;
+  run(g, 0.2);
+  check('petrificado y golpeado: se disipa y queda a la defensiva', bot.imm === 0 && bot.ai.defending === true);
+}
+
 console.log('Bots y población');
 {
   const g = new Game();
