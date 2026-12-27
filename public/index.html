@@ -1507,6 +1507,10 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
 const FROM_CRAZY = /(^|\.)crazygames(\.[a-z]+)+$/.test(location.hostname);
 const IS_CRAZY = FROM_CRAZY || new URLSearchParams(location.search).get('cg') === '1';
 document.body.classList.toggle('cg', IS_CRAZY);
+// SDK de Crazy Games (se llena al final del script; queda en null fuera de Crazy Games o si no carga)
+let cg = null;
+let cgMuted = false;
+const cgCall = (fn) => { if (cg) { try { fn(cg.game); } catch (err) { /* el juego sigue igual sin el SDK */ } } };
 // En las ventanas chicas de Crazy Games (desde 821×462) la pantalla de inicio se achica para entrar entera
 if (IS_CRAZY && !IS_TOUCH) {
   const card = document.querySelector('.start-card');
@@ -3757,12 +3761,13 @@ function onSnapshot(s) {
  ensureAudio();
  net.state = 'connecting';
  // espera (hasta 2,5 s) a que termine la elección automática de servidor
- Promise.race([pickPromise, new Promise((r) => setTimeout(r, 2500))]).then(() => connectRoom(name, 1));
+ Promise.race([pickPromise, new Promise((r) => setTimeout(r, 2500))]).then(() => connectRoom(name, net.wantRoom || 1));
  }
 
  // Si la sala está llena, se prueba la siguiente (2, 3...) hasta MAX_ROOMS
  function connectRoom(name, room) {
  net.lastError = '';
+ net.room = room;
  let ws;
  try {
  const override = new URLSearchParams(location.search).get('ws'); // solo para pruebas locales
@@ -3790,6 +3795,7 @@ function onSnapshot(s) {
  clearInterval(pingTimer);
  net.state = 'closed';
  net.joined = false;
+ cgCall((g) => g.leftRoom());
  clearTimeout(connTimeout);
  if (net.playing) {
  if (!net.lastError && switchServer()) return; // se cortó solo: pasa al otro servidor
@@ -3833,6 +3839,10 @@ function onSnapshot(s) {
  camera.position.y = pred.y;
  ensureAudio();
  startTutorialIfNeeded();
+ cgCall((g) => {
+   g.updateRoom({ roomId: `${server}-${net.room}`, isJoinable: true, inviteParams: { server, room: String(net.room) } });
+   g.gameplayStart();
+ });
  updateLeaderboard();
  }
 
@@ -4248,7 +4258,7 @@ sfx('spell' + spellId, targetPos);
  if (!AC) return;
  audioCtx = new AC();
  masterGain = audioCtx.createGain();
- masterGain.gain.value = masterVolume * masterVolume;
+ masterGain.gain.value = cgMuted ? 0 : masterVolume * masterVolume;
  masterGain.connect(audioCtx.destination);
  // precalentar el audio con sonidos inaudibles (la primera vez cuesta más)
  noiseBurst(0.05, 0.0001);
@@ -4346,7 +4356,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
 
  function setMasterVolume(v) {
  masterVolume = Math.min(1, Math.max(0, Math.round(v * 100) / 100));
- if (masterGain) masterGain.gain.value = masterVolume * masterVolume;
+ if (masterGain) masterGain.gain.value = cgMuted ? 0 : masterVolume * masterVolume;
  updateVolumeUI();
  saveSettings();
  }
@@ -4397,6 +4407,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  // El menú NO pausa el juego (pensado para online): el mundo sigue corriendo mientras está abierto.
  // Lo único que se bloquea son las acciones del jugador, que queda quieto.
  function openMenu() {
+   cgCall((g) => g.gameplayStop());
  menuOpen = true;
  isAiming = false;
  rebindingAction = null;
@@ -4407,6 +4418,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  }
 
  function closeMenu() {
+   if (net.playing) cgCall((g) => g.gameplayStart());
  menuOpen = false;
  rebindingAction = null;
  menuEl.classList.remove('visible');
@@ -4421,6 +4433,8 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  // Volver al menú inicial: se corta la conexión y se recarga la página (el servidor elegido y tu nombre/color se conservan)
  document.getElementById('leave-btn').addEventListener('click', () => {
  net.lastError = 'leave'; // evita que el cambio automático de servidor lo tome como una caída
+ ssSet('arena_noauto', '1'); // al volver al inicio no se entra solo
+ cgCall((g) => { g.gameplayStop(); g.leftRoom(); });
  try { net.ws.close(); } catch (err) { /* ignorar */ }
  location.reload();
  });
@@ -5049,6 +5063,50 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  window.__arcane.setLang = setLang;
  Object.defineProperty(window.__arcane, 'lang', { get() { return LANG; } });
  applyLang();
+
+ // ===================== SDK de Crazy Games =====================
+ // Invitaciones, entrada directa (Instant Multiplayer), inicio/pausa de partida y silencio.
+ function cgApplySettings(settings) {
+   cgMuted = !!(settings && settings.muteAudio);
+   if (masterGain) masterGain.gain.value = cgMuted ? 0 : masterVolume * masterVolume;
+ }
+ // Invitación: { server, room }. Devuelve true si es válida y deja elegidos el servidor y la sala
+ function cgUseInvite(p) {
+   const room = p ? parseInt(p.room, 10) : 0;
+   if (!(room >= 1 && room <= MAX_ROOMS)) return false;
+   if (MULTI && SERVER_HOSTS[p.server]) { serverManual = true; setServer(p.server); }
+   net.wantRoom = room;
+   return true;
+ }
+ async function initCrazy() {
+   await new Promise((resolve, reject) => {
+     const tag = document.createElement('script');
+     tag.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+     tag.onload = resolve;
+     tag.onerror = reject;
+     document.head.appendChild(tag);
+   });
+   const sdk = window.CrazyGames.SDK;
+   await sdk.init();
+   if (sdk.environment === 'disabled') return;
+   cg = sdk;
+   cgCall((g) => { g.loadingStart(); g.loadingStop(); });
+   cgCall((g) => { cgApplySettings(g.settings); g.addSettingsChangeListener(cgApplySettings); });
+   // Aceptó una invitación estando ya en el juego: se recarga y entra a esa sala
+   cgCall((g) => g.addJoinRoomListener((p) => { ssSet('arena_join', JSON.stringify(p)); location.reload(); }));
+   let pending = null;
+   try { pending = JSON.parse(ssGet('arena_join') || 'null'); } catch (err) { /* ignorar */ }
+   ssSet('arena_join', '');
+   const stay = ssGet('arena_noauto') === '1';
+   ssSet('arena_noauto', '');
+   const invited = cgUseInvite(pending) || (!stay && cgUseInvite(cg.game.inviteParams));
+   if (invited || (!stay && cg.game.isInstantMultiplayer)) {
+     beginConnect();
+     // sin un toque del jugador el navegador deja el sonido en pausa: se activa con el primero
+     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, ensureAudio, { once: true });
+   }
+ }
+ if (IS_CRAZY) initCrazy().catch(() => { /* sin SDK: el juego funciona igual */ });
 
  // ===================== Precalentamiento =====================
  // La primera vez que algo se dibuja, el navegador compila shaders y sube texturas/geometrías a la GPU
