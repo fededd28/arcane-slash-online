@@ -104,6 +104,8 @@ export const SPAWN_POINTS = [
 export const MODE_2V2_ENABLED = true;
 export const DUEL_ROOMS = 4;
 export const TEAM_SIZE = 2;
+export const ROUNDS_TO_WIN = 5; // gana la partida el primer equipo que junta estas rondas
+export const ROUND_COUNTDOWN = 3; // cuenta 3, 2, 1 antes de cada ronda
 export const TEAM_COLORS = [0, 1]; // color de personaje de cada equipo (Azul y Carmesí)
 
 // Mapas: el de siempre y la arena chica del 2 contra 2 (simétrica: cada equipo sale de un costado)

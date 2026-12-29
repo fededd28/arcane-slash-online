@@ -308,6 +308,19 @@ console.log('2 contra 2');
   check('la lista de la sala muestra los 4', g.roster().length === 4 && g.roster().filter((p) => p.team === 1).length === 2);
 
   const cast = (e, id, t) => { e.spellCd = 0; e.mp = MAX_MP; g.handleCast(e.id, { id, x: t.x, y: t.y + 0.3, rt: g.time * 1000 }); };
+  const du = () => g.snapshotFor(a1.id).du;
+  check('arranca en la sala de espera', du().ph === 'wait' && du().h === a1.id);
+  place(b1, 2, 10); cast(a1, 2, b1);
+  check('en la sala de espera no se puede pegar', b1.hp === MAX_HP && a1.mp === MAX_MP);
+  g.handleStart(b1.id);
+  check('solo el primero que entró puede mandar la partida', g.phase === 'wait');
+  g.handleStart(a1.id);
+  check('arranca la cuenta 3, 2, 1', g.phase === 'count' && du().s === 3 && a1.x < 0 && b1.x > 0);
+  const x0 = a1.x; g.__seq = 500; inp(g, a1.id, { mx: 1, dash: true });
+  check('durante la cuenta nadie se mueve', a1.x === x0);
+  run(g, 3.1);
+  check('después de la cuenta se juega', g.phase === 'play');
+
   place(a1, -5, 10); place(a2, -4, 10); place(b1, 2, 10); place(b2, 8, -10);
   g.update(TICK_DT);
   cast(a1, 2, a2);
@@ -324,15 +337,36 @@ console.log('2 contra 2');
   check('el espadazo no lastima al compañero', a2.hp === MAX_HP);
 
   b1.hp = 1; place(b1, 2, 10); g.update(TICK_DT); cast(a1, 2, b1);
-  check('la baja suma al marcador del equipo', g.teamScore[0] === 1 && g.teamScore[1] === 0 && g.snapshotFor(a1.id).ts[0] === 1);
-  check('no hay líder ni vida extra', g.leaderId === 0 && a1.maxHp === MAX_HP);
+  check('con un rival en pie la ronda sigue', g.phase === 'play' && g.teamScore[0] === 0);
   run(g, RESPAWN_TIME + 0.2);
-  check('reaparece en su lado', !b1.dead && b1.x > 0);
+  check('el que muere no reaparece solo', b1.dead && g.snapshotFor(b1.id).me.dead > 0);
+  b2.hp = 1; place(b2, 2, 12); place(a1, -5, 12); g.update(TICK_DT); cast(a1, 2, b2); g.update(TICK_DT);
+  check('al caer los dos, la ronda es del otro equipo', g.phase === 'over' && g.teamScore[0] === 1 && g.snapshotFor(a1.id).ts[0] === 1);
+  check('no hay líder ni vida extra', g.leaderId === 0 && a1.maxHp === MAX_HP);
+  run(g, 2.1);
+  check('sigue la ronda siguiente con todos en pie', g.phase === 'count' && !b1.dead && !b2.dead && b1.x > 0 && b1.hp === MAX_HP);
+
+  for (let i = 0; i < 4; i++) { run(g, 3.1); b1.dead = b2.dead = true; g.update(TICK_DT); if (i < 3) run(g, 2.1); }
+  check('a las 5 rondas termina la partida', g.phase === 'end' && g.teamScore[0] === 5 && du().w === 0);
+  run(g, 5.1);
+  check('vuelve a la sala de espera', g.phase === 'wait' && !b1.dead);
+  g.handleStart(a1.id);
+  check('la partida nueva arranca 0 a 0', g.teamScore[0] === 0);
+  run(g, 3.1);
 
   place(a1, 15.5, 0); g.__seq = 1000; for (let i = 0; i < 20; i++) { inp(g, a1.id, { mx: 1 }); g.update(TICK_DT); }
   check('la arena es chica (no se sale de 32x32)', a1.x <= 16 && a1.y <= 16);
-  for (const e of [a1, a2, b1, b2]) g.removePlayer(e.id);
-  check('al vaciarse la sala el marcador vuelve a cero', g.teamScore[0] === 0);
+  g.removePlayer(b1.id); g.removePlayer(b2.id); g.update(TICK_DT);
+  check('si un equipo se va, se corta la partida', g.phase === 'wait');
+  g.handleStart(a1.id);
+  check('sin rival no se puede mandar', g.phase === 'wait');
+  const c = g.addPlayer('C', 0, 1); g.handleStart(a1.id);
+  check('se puede mandar con 2 contra 1', g.phase === 'count');
+  run(g, 3.1);
+  const late = g.addPlayer('Tarde', 0, 1);
+  check('el que entra en mitad de la ronda espera la siguiente', late.dead);
+  for (const e of [a1, a2, c, late]) g.removePlayer(e.id);
+  check('al vaciarse la sala vuelve a cero', g.teamScore[0] === 0 && g.phase === 'wait');
 }
 
 console.log(`\n${passed} bien, ${failed} con fallas`);

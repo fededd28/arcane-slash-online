@@ -1050,7 +1050,18 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  body.duel #leaderboard { display: none !important; }
  body.touch #duel-score { top: calc(60px + env(safe-area-inset-top)); padding: 2px 10px; gap: 8px; font-size: 11px; }
  body.touch #duel-score .num { font-size: 16px; }
- #duel-score .t0 { color: #5ab0ff; } #duel-score .t1 { color: #ff7b72; }
+ #duel-score small { font-size: 9px; letter-spacing: 1px; color: var(--steel); }
+#duel-wait { position: fixed; top: calc(56px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 25; display: none; flex-direction: column; align-items: center; gap: 6px; padding: 8px 16px; font-size: 13px; text-align: center; white-space: nowrap; }
+#duel-wait.visible { display: flex; }
+#duel-wait .menu-btn { margin: 0; padding: 7px 22px; }
+#duel-wait .menu-btn[hidden] { display: none; }
+#duel-wait .menu-btn:disabled { opacity: 0.45; cursor: default; }
+#duel-banner { position: fixed; top: 30%; left: 50%; transform: translateX(-50%); z-index: 35; pointer-events: none; font-family: var(--font-display); font-size: 40px; font-weight: 800; letter-spacing: 4px; color: var(--gold-bright); text-shadow: 0 3px 14px #000; white-space: nowrap; }
+#duel-banner.big { font-size: 90px; }
+body.touch #duel-wait { top: calc(96px + env(safe-area-inset-top)); font-size: 11px; }
+body.touch #duel-banner { font-size: 26px; letter-spacing: 2px; }
+body.touch #duel-banner.big { font-size: 64px; }
+#duel-score .t0 { color: #5ab0ff; } #duel-score .t1 { color: #ff7b72; }
 </style>
  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 </head>
@@ -1276,7 +1287,9 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  <div id="tutorial-dots"></div>
  </div>
 
- <div id="duel-score" class="panel"><span class="t0" data-i18n="team.0">AZUL</span><span class="num t0" id="duel-s0">0</span><span>—</span><span class="num t1" id="duel-s1">0</span><span class="t1" data-i18n="team.1">ROJO</span></div>
+ <div id="duel-score" class="panel"><span class="t0" data-i18n="team.0">AZUL</span><span class="num t0" id="duel-s0">0</span><span>—</span><span class="num t1" id="duel-s1">0</span><span class="t1" data-i18n="team.1">ROJO</span><small data-i18n="duel.first">A 5</small></div>
+<div id="duel-wait" class="panel"><span id="duel-wait-text"></span><button id="duel-start" class="menu-btn" type="button" data-i18n="duel.start" hidden>MANDAR PARTIDA</button></div>
+<div id="duel-banner"></div>
 
  <div id="duel-modal"><div class="duel-box panel">
  <div class="duel-title" data-i18n="duel.title">2 CONTRA 2</div>
@@ -1393,7 +1406,8 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  'net.lostTitle': 'Conexión perdida', 'net.lostText': 'Se cortó la conexión con el servidor.', 'net.reconnect': 'Volver a conectar',
  'net.full': 'La sala está llena, probá en un rato.', 'net.idle': 'Te sacamos de la sala por inactividad.', 'net.version': 'Hay una versión nueva: recargá la página.',
  'net.openFail': 'No se pudo abrir la conexión.', 'net.connectFail': 'No se pudo conectar con el servidor.',
- 'duel.open': '⚔ 2 CONTRA 2', 'duel.title': '2 CONTRA 2', 'duel.hint': 'Elegí sala y equipo. Con tus amigos tienen que estar en el mismo servidor y sala. El color lo da el equipo.', 'duel.back': 'Volver', 'duel.room': 'Sala {n}', 'duel.join': '+ Entrar', 'duel.loading': 'Buscando salas…', 'duel.off': 'El 2 contra 2 no está disponible en este servidor.',
+ 'duel.open': '⚔ 2 CONTRA 2', 'duel.title': '2 CONTRA 2', 'duel.hint': 'Elegí sala y equipo (mismo servidor y sala que tus amigos). El primero que entra manda la partida. Gana el que llega a 5 rondas.',
+ 'duel.first': 'A 5', 'duel.start': 'MANDAR PARTIDA', 'duel.needRival': 'Falta alguien en el otro equipo…', 'duel.ready': '{a} contra {b}: cuando quieras', 'duel.waitHost': 'Esperando que {name} mande la partida…', 'duel.go': '¡YA!', 'duel.roundFor': 'Ronda para {team}', 'duel.draw': 'Ronda empatada', 'duel.winner': '¡GANÓ {team}!', 'death.duelWait': 'Esperá la próxima ronda', 'srv.notYet': 'La ronda todavía no empezó', 'srv.needRival': 'Falta alguien en el otro equipo', 'duel.back': 'Volver', 'duel.room': 'Sala {n}', 'duel.join': '+ Entrar', 'duel.loading': 'Buscando salas…', 'duel.off': 'El 2 contra 2 no está disponible en este servidor.',
  'team.0': 'AZUL', 'team.1': 'ROJO', 'net.teamFull': 'Ese equipo ya está completo.', 'death.byDuel': 'Te eliminó {by}', 'srv.duelKill': 'Eliminaste a {name}',
  'start.name': 'Tu nombre', 'start.play': 'ENTRAR A LA ARENA', 'start.connecting': 'CONECTANDO…',
  'start.pick': 'ELEGÍ TU GUERRERO', 'start.prev': 'Color anterior', 'start.next': 'Color siguiente',
@@ -1461,7 +1475,8 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  'net.lostTitle': 'Connection lost', 'net.lostText': 'The connection to the server was cut.', 'net.reconnect': 'Reconnect',
  'net.full': 'The room is full, try again in a bit.', 'net.idle': 'You were removed from the room for inactivity.', 'net.version': 'There is a new version: reload the page.',
  'net.openFail': 'Could not open the connection.', 'net.connectFail': 'Could not connect to the server.',
- 'duel.open': '⚔ 2 VS 2', 'duel.title': '2 VS 2', 'duel.hint': 'Pick a room and a team. You and your friends need the same server and room. Your team sets your color.', 'duel.back': 'Back', 'duel.room': 'Room {n}', 'duel.join': '+ Join', 'duel.loading': 'Looking for rooms…', 'duel.off': '2 vs 2 is not available on this server.',
+ 'duel.open': '⚔ 2 VS 2', 'duel.title': '2 VS 2', 'duel.hint': 'Pick a room and a team (same server and room as your friends). Whoever joined first starts the match. First to 5 rounds wins.',
+ 'duel.first': 'TO 5', 'duel.start': 'START MATCH', 'duel.needRival': 'Waiting for someone on the other team…', 'duel.ready': '{a} vs {b}: start when ready', 'duel.waitHost': 'Waiting for {name} to start…', 'duel.go': 'GO!', 'duel.roundFor': '{team} takes the round', 'duel.draw': 'Round tied', 'duel.winner': '{team} WINS!', 'death.duelWait': 'Wait for the next round', 'srv.notYet': 'The round has not started yet', 'srv.needRival': 'Someone is missing on the other team', 'duel.back': 'Back', 'duel.room': 'Room {n}', 'duel.join': '+ Join', 'duel.loading': 'Looking for rooms…', 'duel.off': '2 vs 2 is not available on this server.',
  'team.0': 'BLUE', 'team.1': 'RED', 'net.teamFull': 'That team is already full.', 'death.byDuel': '{by} took you down', 'srv.duelKill': 'You took down {name}',
  'start.name': 'Your name', 'start.play': 'ENTER THE ARENA', 'start.connecting': 'CONNECTING…',
  'start.pick': 'CHOOSE YOUR WARRIOR', 'start.prev': 'Previous color', 'start.next': 'Next color',
@@ -3666,6 +3681,50 @@ const tk = (a) => `<span class="kc kc-s">${keyName(bindings[a])}</span>`;
 let snapLeaderId = 0;
 const maxHpOf = (id) => MAX_HP + (id === snapLeaderId ? LEADER_HP_BONUS : 0);
 const maxMpOf = (id) => MAX_MP + (id === snapLeaderId ? LEADER_MP_BONUS : 0);
+// ---------- Sala de espera, cuenta regresiva y rondas del 2 contra 2 ----------
+const duelWaitEl = document.getElementById('duel-wait');
+const duelWaitTextEl = document.getElementById('duel-wait-text');
+const duelStartEl = document.getElementById('duel-start');
+const duelBannerEl = document.getElementById('duel-banner');
+let duelShown = '';
+let duelGoUntil = 0;
+duelStartEl.addEventListener('click', (e) => { e.stopPropagation(); sendNet({ t: 'start' }); });
+
+function renderDuelState(du) {
+ const ph = du ? du.ph : '';
+ if (ph === 'play' && net.duelPh === 'count') duelGoUntil = performance.now() + 800;
+ net.duelPh = ph;
+ const count = [0, 0];
+ for (const e of ents.values()) if (count[e.team] !== undefined) count[e.team]++;
+ const waiting = ph === 'wait';
+ const ready = waiting && count[0] > 0 && count[1] > 0;
+ const host = waiting && du.h === net.myId;
+ let text = '';
+ let banner = '';
+ let color = '';
+ if (waiting) {
+ if (!ready) text = t('duel.needRival');
+ else if (host) text = t('duel.ready', { a: count[0], b: count[1] });
+ else text = t('duel.waitHost', { name: ents.get(du.h)?.name || '?' });
+ } else if (ph === 'count') banner = String(du.s);
+ else if (ph === 'play') { if (performance.now() < duelGoUntil) banner = t('duel.go'); }
+ else if (ph === 'over' || ph === 'end') {
+ banner = du.w < 0 ? t('duel.draw') : t(ph === 'end' ? 'duel.winner' : 'duel.roundFor', { team: t('team.' + du.w) });
+ color = du.w === 0 ? '#5ab0ff' : du.w === 1 ? '#ff7b72' : '';
+ }
+ // solo se toca la pantalla si algo cambió
+ const key = [ph, text, banner, host, ready].join('|');
+ if (key === duelShown) return;
+ duelShown = key;
+ duelWaitEl.classList.toggle('visible', waiting);
+ duelWaitTextEl.textContent = text;
+ duelStartEl.hidden = !host;
+ duelStartEl.disabled = !ready;
+ duelBannerEl.textContent = banner;
+ duelBannerEl.style.color = color;
+ duelBannerEl.classList.toggle('big', ph === 'count');
+}
+
 function onSnapshot(s) {
  if (s.ts) {
  document.getElementById('duel-s0').textContent = s.ts[0];
@@ -3688,6 +3747,7 @@ function onSnapshot(s) {
  if (!net.playing) startPlaying();
  }
  if (s.d) for (const m of s.d) handleDirect(m);
+ if (net.mode === '2v2') renderDuelState(s.du);
  }
 
  function onNetMessage(m) {
@@ -3698,6 +3758,7 @@ function onSnapshot(s) {
  net.offset = m.st - performance.now();
  for (const id of [...ents.keys()]) removeEntity(id);
  net.mode = m.mode === '2v2' ? '2v2' : 'ffa';
+ renderDuelState(null);
  document.body.classList.toggle('duel', net.mode === '2v2');
  setArena(net.mode === '2v2' ? MAPS.duel : MAPS.ffa);
  m.ents.forEach(addEntity);
@@ -4085,6 +4146,7 @@ function beginConnect(duel = null) {
  const inp = gatherInput();
  inp.dash = dashRequested ? 1 : 0;
  dashRequested = false;
+ if (net.duelPh === 'count') { inp.mx = 0; inp.my = 0; inp.dash = 0; }
  const seq = ++mySeq;
  predPrev.x = pred.x;
  predPrev.y = pred.y;
@@ -5087,7 +5149,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  updateMe(dt);
  updateReticle();
  deathOverlayEl.classList.toggle('visible', playerDeadTimer > 0);
- if (playerDeadTimer > 0) deathSubEl.textContent = t('death.sub', { s: playerDeadTimer.toFixed(1) });
+ if (playerDeadTimer > 0) deathSubEl.textContent = net.mode === '2v2' ? t('death.duelWait') : t('death.sub', { s: playerDeadTimer.toFixed(1) });
  shieldSlot.classList.toggle('active-shield', !!playerChar && playerChar.isBlocking);
  }
 
@@ -5137,7 +5199,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  dmgVignetteEl.style.opacity = dmgFlashT > 0 ? Math.min(0.85, 0.35 + dmgFlashT * 2).toFixed(2) : '';
 
  if (playerDeadTimer > 0) {
- statusBadgeEl.textContent = t('st.dead', { s: playerDeadTimer.toFixed(1) });
+ statusBadgeEl.textContent = net.mode === '2v2' ? t('death.duelWait') : t('st.dead', { s: playerDeadTimer.toFixed(1) });
  statusBadgeEl.className = 'badge badge-inmo';
  combatBannerEl.className = '';
  combatBannerEl.textContent = '';

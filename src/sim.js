@@ -7,7 +7,7 @@ import {
   SPELL_GLOBAL_INTERVAL, SPELL_MISS_INTERVAL, MELEE_INTERVAL, MELEE_DAMAGE, POTION_COOLDOWN_TOTAL, POTION_HP_AMOUNT,
   POTION_MP_AMOUNT, RESPAWN_TIME, BOT_POTION_INTERVAL, BOT_HP_POTION_REACT, BOT_HP_POTION_REACT_COMBO, BOT_COMBO_WINDOW, BOT_DEFEND_HP, BOT_RECOVER_HP, CHARACTER_RADIUS, BASE_SPEED,
   clamp, resolveEnvironmentCollisions, separatePair, stepPlayerMovement, dirFromVector,
-  MAPS, TEAM_SIZE, TEAM_COLORS
+  MAPS, TEAM_SIZE, TEAM_COLORS, ROUNDS_TO_WIN, ROUND_COUNTDOWN
 } from '../public/shared.js';
 
 export const MAX_PLAYERS = 24;
@@ -18,6 +18,11 @@ const MAX_REWIND = 0.3;
 
 const BOT_NAMES = ['Vexor', 'Lyssara', 'Mordain', 'Kaelen', 'Thalric', 'Nyra', 'Orvyn', 'Sorrel',
   'Dravik', 'Selene', 'Ulric', 'Iona', 'Tarkin', 'Mirelle', 'Gorran', 'Zephyra'];
+
+// 2 contra 2: pausa al terminar una ronda y al terminar la partida
+const ROUND_PAUSE = 2;
+const MATCH_PAUSE = 5;
+const WAIT_DEAD = 99; // en 2 contra 2 el que muere no reaparece solo: espera la ronda siguiente
 
 const SHIELD_PUSH_RANGE = 1.4; // a quién empuja el escudo al activarse
 const SHIELD_PUSH_DIST = 0.6; // cuánto (poco)
@@ -59,6 +64,10 @@ export class Game {
     this.time = 0;
     this.tick = 0;
     this.nextId = 1;
+    // Rondas del 2 contra 2: 'wait' (sala de espera), 'count' (3, 2, 1), 'play', 'over' (fin de ronda), 'end' (fin de partida)
+    this.phase = 'wait';
+    this.phaseT = 0;
+    this.winner = -1;
     this.entities = new Map();
     this.orbs = [];
     this.events = []; // eventos para todos, se envían con el próximo snapshot
@@ -169,6 +178,8 @@ export class Game {
     if (this.duel) e.team = team;
     const sp = this.pickSpawn(e.team);
     e.x = sp.x; e.y = sp.y;
+    // Si la ronda ya arrancó, mira hasta la siguiente
+    if (this.duel && (this.phase === 'play' || this.phase === 'over')) { e.dead = true; e.deadT = WAIT_DEAD; e.hp = 0; }
     this.entities.set(e.id, e);
     // Los bots que tenían ese mismo color pasan a otro para no confundirse
     for (const b of this.entities.values()) {
@@ -186,7 +197,7 @@ export class Game {
     if (this.entities.delete(id)) {
       this.ev(['er', id]);
       this.direct.delete(id);
-      if (this.duel && this.humans() === 0) this.teamScore = [0, 0]; // sala vacía: marcador de cero
+      if (this.duel && this.humans() === 0) { this.phase = 'wait'; this.winner = -1; this.teamScore = [0, 0]; } // sala vacía: de cero
       this.ensureBots();
     }
   }
@@ -277,7 +288,7 @@ export class Game {
 
   // ---------- Daño, muertes y puntos ----------
   damage(target, amount, attacker, fromMelee) {
-    if (target.dead) return;
+    if (target.dead || (this.duel && this.phase !== 'play')) return;
     let dmg = amount;
     if (attacker && attacker.isBot && !target.isBot) dmg = Math.round(amount * (fromMelee ? 0.7 : 0.55));
     if (target.blocking && target.imm <= 0) {
@@ -326,7 +337,7 @@ export class Game {
 
   kill(victim, killer) {
     victim.dead = true;
-    victim.deadT = RESPAWN_TIME;
+    victim.deadT = this.duel ? WAIT_DEAD : RESPAWN_TIME;
     victim.imm = 0;
     victim.blocking = false;
     victim.dashT = 0;
@@ -347,11 +358,10 @@ export class Game {
       return;
     }
 
-    // 2 contra 2: no hay puntos ni robo, solo el marcador de bajas por equipo
+    // 2 contra 2: no hay puntos ni robo; el marcador cuenta rondas ganadas
     if (this.duel) {
       killer.kills += 1;
       killer.streak += 1;
-      this.teamScore[killer.team] += 1;
       this.ev(['kl', killer.id, victim.id, 0, 0]);
       this.msg(killer.id, { t: 'toast', k: 'duelKill', a: { name: victim.name } });
       this.msg(victim.id, { t: 'death', by: killer.name, lost: 0, secs: RESPAWN_TIME });
@@ -411,7 +421,7 @@ export class Game {
     e.mp = Math.min(e.mp, maxMp);
   }
 
-  respawn(e) {
+  respawn(e, quiet = false) {
     e.dead = false;
     e.hp = e.maxHp;
     e.mp = e.maxMp;
@@ -422,7 +432,63 @@ export class Game {
     const sp = this.pickSpawn(e.team);
     e.x = sp.x; e.y = sp.y;
     this.ev(['rs', r2(e.x), r2(e.y)]);
-    if (!e.isBot) this.msg(e.id, { t: 'toast', k: 'respawn' });
+    if (!e.isBot && !quiet) this.msg(e.id, { t: 'toast', k: 'respawn' });
+  }
+
+  // ---------- Rondas del 2 contra 2 ----------
+  hostId() { return this.entities.keys().next().value || 0; } // el que entró primero manda la partida
+
+  handleStart(id) {
+    if (!this.duel || this.phase !== 'wait' || id !== this.hostId()) return;
+    if (!this.teamCount(0) || !this.teamCount(1)) return this.msg(id, { t: 'toast', k: 'needRival' });
+    this.teamScore = [0, 0];
+    this.startRound();
+  }
+
+  // Todos vuelven a su lado, enteros y sin esperas
+  resetFighters() {
+    for (const e of this.entities.values()) {
+      e.dashT = 0; e.dashCd = 0; e.shieldT = 0; e.shieldCd = 0; e.spellCd = 0; e.meleeCd = 0; e.potCd = 0;
+      this.respawn(e, true);
+    }
+  }
+
+  startRound() {
+    this.phase = 'count';
+    this.phaseT = ROUND_COUNTDOWN;
+    this.winner = -1;
+    this.resetFighters();
+  }
+
+  toWait() {
+    this.phase = 'wait';
+    this.winner = -1;
+    this.resetFighters();
+  }
+
+  updateDuel(dt) {
+    if (this.phase === 'wait') return;
+    // Un equipo se quedó sin jugadores: se corta la partida
+    if (this.phase !== 'end' && (!this.teamCount(0) || !this.teamCount(1))) {
+      this.teamScore = [0, 0];
+      return this.toWait();
+    }
+    if (this.phase === 'play') {
+      const alive = [false, false];
+      for (const e of this.entities.values()) if (!e.dead) alive[e.team] = true;
+      if (alive[0] && alive[1]) return;
+      this.winner = alive[0] ? 0 : alive[1] ? 1 : -1; // si caen todos a la vez, la ronda no cuenta
+      if (this.winner >= 0) this.teamScore[this.winner] += 1;
+      const done = this.winner >= 0 && this.teamScore[this.winner] >= ROUNDS_TO_WIN;
+      this.phase = done ? 'end' : 'over';
+      this.phaseT = done ? MATCH_PAUSE : ROUND_PAUSE;
+      return;
+    }
+    this.phaseT -= dt;
+    if (this.phaseT > 1e-9) return;
+    if (this.phase === 'over') this.startRound();
+    else if (this.phase === 'count') this.phase = 'play';
+    else this.toWait();
   }
 
   // ---------- Entrada del jugador ----------
@@ -432,11 +498,12 @@ export class Game {
     const seq = Number.isFinite(m.seq) ? m.seq | 0 : e.ack;
     if (e.budget < 1) { e.ack = seq; return; } // demasiadas entradas: se ignora
     e.budget -= 1;
-    const mx = clamp(Number(m.mx) || 0, -1, 1);
-    const my = clamp(Number(m.my) || 0, -1, 1);
+    const frozen = this.duel && this.phase === 'count'; // durante la cuenta nadie se mueve
+    const mx = frozen ? 0 : clamp(Number(m.mx) || 0, -1, 1);
+    const my = frozen ? 0 : clamp(Number(m.my) || 0, -1, 1);
     const ph = m.ph === 1 || m.ph === 2 ? m.ph : 0;
     e.input = { mx, my, bl: m.bl ? 1 : 0, ph };
-    const r = stepPlayerMovement(e, { mx, my, bl: e.input.bl, dash: !!m.dash }, TICK_DT, this.map);
+    const r = stepPlayerMovement(e, { mx, my, bl: e.input.bl, dash: !frozen && !!m.dash }, TICK_DT, this.map);
     const wasBlocking = e.blocking;
     e.moving = r.moving;
     e.blocking = r.blocking;
@@ -501,6 +568,7 @@ export class Game {
     if (!Number.isFinite(wx) || !Number.isFinite(wy)) return;
     const toast = (k, a) => this.msg(id, { t: 'toast', k, a });
 
+    if (this.duel && this.phase !== 'play') return toast('notYet');
     if (e.spellCd > 0) return toast('cdSpell', { s: e.spellCd.toFixed(1) });
     if (e.mp < sp.mana) return toast('noMana');
 
@@ -541,6 +609,7 @@ export class Game {
   handleMelee(id) {
     const e = this.entities.get(id);
     if (!e || e.isBot || e.dead) return;
+    if (this.duel && this.phase !== 'play') return this.msg(id, { t: 'toast', k: 'notYet' });
     if (e.meleeCd > 0) return this.msg(id, { t: 'toast', k: 'cdMelee', a: { s: e.meleeCd.toFixed(1) } });
     const range = CHARACTER_RADIUS * 2 + 0.65;
     let best = null;
@@ -695,6 +764,7 @@ export class Game {
       if (e.imm > 0) e.imm = Math.max(0, e.imm - dt);
       if (e.swingT > 0) e.swingT = Math.max(0, e.swingT - dt);
       if (e.dead) {
+        if (this.duel) continue;
         e.deadT -= dt;
         if (e.deadT <= 0) this.respawn(e);
         continue;
@@ -745,6 +815,7 @@ export class Game {
       while (e.hist.length && e.hist[0].t < this.time - HISTORY_SECONDS) e.hist.shift();
     }
 
+    if (this.duel) this.updateDuel(dt);
     this.updateLeader();
     this.popTimer += dt;
     if (this.popTimer >= 1) { this.popTimer = 0; this.ensureBots(); }
@@ -770,7 +841,10 @@ export class Game {
       p.push([e.id, r2(e.x), r2(e.y), e.dir, Math.ceil(e.hp), e === me ? Math.floor(e.mp) : -1, flags]);
     }
     const snap = { t: 's', ld: this.leaderId, tk: this.tick, st: Math.round(this.time * 1000), p, ev: this.events };
-    if (this.duel) snap.ts = this.teamScore;
+    if (this.duel) {
+      snap.ts = this.teamScore;
+      snap.du = { ph: this.phase, s: Math.ceil(this.phaseT - 1e-6), h: this.hostId(), w: this.winner };
+    }
     if (me) {
       snap.me = {
         ack: me.ack, hp: Math.ceil(me.hp), mp: Math.floor(me.mp),

@@ -99,6 +99,7 @@ export class GameRoom {
     if (m.t === 'in') { session.lastInput = now; this.game.handleInput(session.id, m); }
     else if (m.t === 'cast') this.game.handleCast(session.id, m);
     else if (m.t === 'melee') this.game.handleMelee(session.id);
+    else if (m.t === 'start') this.game.handleStart(session.id);
   }
 
   onClose(session) {

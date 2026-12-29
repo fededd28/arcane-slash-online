@@ -58,7 +58,7 @@ Dentro de `public/index.html`, buscá por nombre: `drawWarlockFrame` / `createWa
 ## Modo 2 contra 2 (secundario, se puede esconder)
 - **Sacarlo** = `MODE_2V2_ENABLED = false` en `public/shared.js` y publicar. **Volver a ponerlo** = `true` y publicar. **No borrar el código.**
 - 4 salas (`DUEL_ROOMS`) de 2 contra 2, aparte de las principales (`/ws?mode=2v2&room=N`, lista en `/rooms2v2`). Arena 32×32 en `MAPS.duel`.
-- Sin bots, orbes, líder ni puntos: marcador de bajas por equipo, reaparecen a los 5 s. Sin fuego amigo; Disipar sirve para uno mismo o el compañero.
+- Sin bots, orbes, líder ni puntos. Sala de espera: el primero que entró manda la partida (`start`, con al menos 1 por equipo), cuenta 3-2-1, sin reaparecer hasta la ronda siguiente, gana el primero a `ROUNDS_TO_WIN` (5) rondas. Sin fuego amigo; Disipar sirve para uno mismo o el compañero.
 - El color lo da el equipo (Azul / Rojo). En Crazy Games el cambio se ve recién al subir la carpeta de nuevo.
 
 ## Crazy Games

@@ -104,6 +104,8 @@ export class GameRoom {
       this.game.handleCast(session.id, m);
     } else if (m.t === 'melee') {
       this.game.handleMelee(session.id);
+    } else if (m.t === 'start') {
+      this.game.handleStart(session.id);
     }
   }
 
