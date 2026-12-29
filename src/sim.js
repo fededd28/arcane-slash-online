@@ -6,7 +6,8 @@ import {
   TICK_DT, MAX_HP, MAX_MP, LEADER_HP_BONUS, LEADER_MP_BONUS, SPELLS, SCORE, OBSTACLES, HALF_MAP, ORB_COUNT, SPAWN_POINTS, PLAYER_COLORS,
   SPELL_GLOBAL_INTERVAL, SPELL_MISS_INTERVAL, MELEE_INTERVAL, MELEE_DAMAGE, POTION_COOLDOWN_TOTAL, POTION_HP_AMOUNT,
   POTION_MP_AMOUNT, RESPAWN_TIME, BOT_POTION_INTERVAL, BOT_HP_POTION_REACT, BOT_HP_POTION_REACT_COMBO, BOT_COMBO_WINDOW, BOT_DEFEND_HP, BOT_RECOVER_HP, CHARACTER_RADIUS, BASE_SPEED,
-  clamp, resolveEnvironmentCollisions, separatePair, stepPlayerMovement, dirFromVector
+  clamp, resolveEnvironmentCollisions, separatePair, stepPlayerMovement, dirFromVector,
+  MAPS, TEAM_SIZE, TEAM_COLORS
 } from '../public/shared.js';
 
 export const MAX_PLAYERS = 24;
@@ -49,7 +50,12 @@ export function sanitizeName(raw) {
 }
 
 export class Game {
-  constructor() {
+  // mode: 'ffa' (arena principal) o '2v2' (dos equipos en una arena chica, sin bots, orbes ni líder)
+  constructor({ mode = 'ffa' } = {}) {
+    this.mode = mode;
+    this.duel = mode === '2v2';
+    this.map = this.duel ? MAPS.duel : MAPS.ffa;
+    this.teamScore = [0, 0];
     this.time = 0;
     this.tick = 0;
     this.nextId = 1;
@@ -60,7 +66,7 @@ export class Game {
     this.leaderId = 0;
     this.popTimer = 0;
     this.usedBotNames = new Set();
-    for (let i = 0; i < ORB_COUNT; i++) {
+    for (let i = 0; !this.duel && i < ORB_COUNT; i++) {
       const orb = { x: 0, y: 0, big: i % 8 === 0, active: true, respawnAt: 0 };
       this.placeOrb(orb);
       this.orbs.push(orb);
@@ -69,6 +75,29 @@ export class Game {
   }
 
   // ---------- Utilidades ----------
+  collide(e) { resolveEnvironmentCollisions(e, CHARACTER_RADIUS, this.map); }
+
+  sameTeam(a, b) { return this.duel && a.team === b.team; }
+
+  teamCount(team) {
+    let n = 0;
+    for (const e of this.entities.values()) if (e.team === team) n++;
+    return n;
+  }
+
+  // Quién está en la sala (para la lista de salas del 2 contra 2)
+  roster() {
+    return [...this.entities.values()].filter((e) => !e.isBot).map((e) => ({ name: e.name, team: e.team }));
+  }
+
+  // Pedido de entrada a la sala: devuelve { ent } o { reason } si no hay lugar
+  join(m) {
+    const ent = this.addPlayer(m.name, m.color, m.team);
+    if (ent) return { ent };
+    const teamTaken = this.duel && this.humans() < TEAM_SIZE * 2;
+    return { reason: teamTaken ? 'teamfull' : 'full' };
+  }
+
   ev(e) { this.events.push(e); }
 
   msg(id, m) {
@@ -104,11 +133,12 @@ export class Game {
     };
   }
 
-  pickSpawn() {
+  pickSpawn(team) {
     let best = null;
     let bestScore = -1;
+    const points = this.duel ? this.map.teamSpawns[team] : SPAWN_POINTS;
     for (let i = 0; i < 8; i++) {
-      const p = SPAWN_POINTS[Math.floor(Math.random() * SPAWN_POINTS.length)];
+      const p = points[Math.floor(Math.random() * points.length)];
       let minD = 999;
       for (const e of this.entities.values()) {
         if (e.dead) continue;
@@ -120,15 +150,24 @@ export class Game {
   }
 
   entInfo(e) {
-    return { id: e.id, name: e.name, color: e.color, bot: e.isBot ? 1 : 0 };
+    const info = { id: e.id, name: e.name, color: e.color, bot: e.isBot ? 1 : 0 };
+    if (this.duel) info.team = e.team;
+    return info;
   }
 
   // ---------- Jugadores ----------
-  addPlayer(name, color) {
-    if (this.humans() >= MAX_PLAYERS) return null;
-    const c = Number.isInteger(color) && color >= 0 && color < PLAYER_COLORS.length ? color : 0;
+  addPlayer(name, color, team) {
+    if (this.humans() >= (this.duel ? TEAM_SIZE * 2 : MAX_PLAYERS)) return null;
+    let c = Number.isInteger(color) && color >= 0 && color < PLAYER_COLORS.length ? color : 0;
+    if (this.duel) {
+      // Sin equipo pedido (por ejemplo una invitación) va al que tenga menos gente. El color lo da el equipo.
+      if (team !== 0 && team !== 1) team = this.teamCount(0) <= this.teamCount(1) ? 0 : 1;
+      if (this.teamCount(team) >= TEAM_SIZE) return null;
+      c = TEAM_COLORS[team];
+    }
     const e = this.makeEntity(sanitizeName(name), c, false);
-    const sp = this.pickSpawn();
+    if (this.duel) e.team = team;
+    const sp = this.pickSpawn(e.team);
     e.x = sp.x; e.y = sp.y;
     this.entities.set(e.id, e);
     // Los bots que tenían ese mismo color pasan a otro para no confundirse
@@ -147,6 +186,7 @@ export class Game {
     if (this.entities.delete(id)) {
       this.ev(['er', id]);
       this.direct.delete(id);
+      if (this.duel && this.humans() === 0) this.teamScore = [0, 0]; // sala vacía: marcador de cero
       this.ensureBots();
     }
   }
@@ -172,6 +212,7 @@ export class Game {
   }
 
   ensureBots() {
+    if (this.duel) return;
     const humans = this.humans();
     const wanted = Math.max(MIN_BOTS, BOT_TARGET_POPULATION - humans);
     const bots = [...this.entities.values()].filter((e) => e.isBot);
@@ -270,14 +311,14 @@ export class Game {
   shieldPush(e) {
     let any = false;
     for (const o of this.entities.values()) {
-      if (o === e || o.dead || o.imm > 0) continue;
+      if (o === e || o.dead || o.imm > 0 || this.sameTeam(e, o)) continue;
       const dx = o.x - e.x, dy = o.y - e.y;
       const d = Math.hypot(dx, dy);
       if (d > SHIELD_PUSH_RANGE) continue;
       const nx = d > 0.001 ? dx / d : 1, ny = d > 0.001 ? dy / d : 0;
       o.x += nx * SHIELD_PUSH_DIST;
       o.y += ny * SHIELD_PUSH_DIST;
-      resolveEnvironmentCollisions(o, CHARACTER_RADIUS);
+      this.collide(o);
       any = true;
     }
     if (any) this.ev(['bk', r2(e.x), r2(e.y)]);
@@ -303,6 +344,17 @@ export class Game {
 
     if (!killer || killer === victim) {
       if (!victim.isBot) this.msg(victim.id, { t: 'death', by: '', lost: 0, secs: RESPAWN_TIME });
+      return;
+    }
+
+    // 2 contra 2: no hay puntos ni robo, solo el marcador de bajas por equipo
+    if (this.duel) {
+      killer.kills += 1;
+      killer.streak += 1;
+      this.teamScore[killer.team] += 1;
+      this.ev(['kl', killer.id, victim.id, 0, 0]);
+      this.msg(killer.id, { t: 'toast', k: 'duelKill', a: { name: victim.name } });
+      this.msg(victim.id, { t: 'death', by: killer.name, lost: 0, secs: RESPAWN_TIME });
       return;
     }
 
@@ -335,6 +387,7 @@ export class Game {
   }
 
   updateLeader() {
+    if (this.duel) return; // en 2 contra 2 no hay líder
     let best = null;
     for (const e of this.entities.values()) {
       if (!best || e.score > best.score || (e.score === best.score && e.deaths < best.deaths)) best = e;
@@ -366,7 +419,7 @@ export class Game {
     e.dir = 0;
     e.blocking = false;
     e.hist = [];
-    const sp = this.pickSpawn();
+    const sp = this.pickSpawn(e.team);
     e.x = sp.x; e.y = sp.y;
     this.ev(['rs', r2(e.x), r2(e.y)]);
     if (!e.isBot) this.msg(e.id, { t: 'toast', k: 'respawn' });
@@ -383,7 +436,7 @@ export class Game {
     const my = clamp(Number(m.my) || 0, -1, 1);
     const ph = m.ph === 1 || m.ph === 2 ? m.ph : 0;
     e.input = { mx, my, bl: m.bl ? 1 : 0, ph };
-    const r = stepPlayerMovement(e, { mx, my, bl: e.input.bl, dash: !!m.dash }, TICK_DT);
+    const r = stepPlayerMovement(e, { mx, my, bl: e.input.bl, dash: !!m.dash }, TICK_DT, this.map);
     const wasBlocking = e.blocking;
     e.moving = r.moving;
     e.blocking = r.blocking;
@@ -408,11 +461,12 @@ export class Game {
     return { x: e.x, y: e.y };
   }
 
-  findTargetAt(caster, wx, wy, t) {
+  // En 2 contra 2, los hechizos de daño solo apuntan a rivales y Disipar solo a compañeros
+  findTargetAt(caster, wx, wy, t, friendly = false) {
     let hit = null;
     let closest = Infinity;
     for (const e of this.entities.values()) {
-      if (e === caster || e.dead) continue;
+      if (e === caster || e.dead || (this.duel && this.sameTeam(caster, e) !== friendly)) continue;
       const p = this.posAt(e, t);
       const dx = Math.abs(wx - p.x);
       const dy = wy - p.y;
@@ -455,7 +509,7 @@ export class Game {
     t = clamp(t, this.time - MAX_REWIND, this.time);
 
     const selfCast = !!m.self && sp.cleanse;
-    const target = selfCast ? null : this.findTargetAt(e, wx, wy, t);
+    const target = selfCast ? null : this.findTargetAt(e, wx, wy, t, !!sp.cleanse);
 
     if (sp.immobilize > 0 && target && target.imm > 0) return toast('targetPet', { name: target.name });
 
@@ -492,7 +546,7 @@ export class Game {
     let best = null;
     let bestD = Infinity;
     for (const o of this.entities.values()) {
-      if (o === e || o.dead) continue;
+      if (o === e || o.dead || this.sameTeam(e, o)) continue;
       const d = Math.hypot(o.x - e.x, o.y - e.y);
       if (d <= range && d < bestD) { bestD = d; best = o; }
     }
@@ -673,7 +727,7 @@ export class Game {
     for (let i = 0; i < alive.length; i++) {
       for (let j = i + 1; j < alive.length; j++) separatePair(alive[i], alive[j]);
     }
-    for (const e of alive) resolveEnvironmentCollisions(e, CHARACTER_RADIUS);
+    for (const e of alive) this.collide(e);
 
     // Orbes
     for (const e of alive) this.collectOrbs(e);
@@ -701,6 +755,7 @@ export class Game {
     return {
       t: 'welcome',
       id,
+      mode: this.mode,
       st: Math.round(this.time * 1000),
       ents: [...this.entities.values()].map((e) => this.entInfo(e)),
       orbs: this.orbs.map((o) => [o.x, o.y, o.big ? 1 : 0, o.active ? 1 : 0])
@@ -715,6 +770,7 @@ export class Game {
       p.push([e.id, r2(e.x), r2(e.y), e.dir, Math.ceil(e.hp), e === me ? Math.floor(e.mp) : -1, flags]);
     }
     const snap = { t: 's', ld: this.leaderId, tk: this.tick, st: Math.round(this.time * 1000), p, ev: this.events };
+    if (this.duel) snap.ts = this.teamScore;
     if (me) {
       snap.me = {
         ack: me.ack, hp: Math.ceil(me.hp), mp: Math.floor(me.mp),

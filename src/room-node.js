@@ -3,7 +3,7 @@
 // Una sola sala global: corre la simulación y habla con los jugadores por WebSocket.
 // ============================================================================
 
-import { Game, MAX_PLAYERS } from './sim.js';
+import { Game } from './sim.js';
 import { TICK_DT, PROTOCOL_VERSION } from '../public/shared.js';
 
 const MAX_MESSAGE_BYTES = 2048;
@@ -12,8 +12,8 @@ const LEADERBOARD_EVERY_TICKS = 5;
 const IDLE_KICK_MS = 180000; // 3 minutos sin enviar movimiento: se lo saca de la sala
 
 export class GameRoom {
-  constructor() {
-    this.game = new Game();
+  constructor(mode = 'ffa') {
+    this.game = new Game({ mode });
     this.sessions = new Set();
     this.timer = null;
     this.lastTime = 0;
@@ -82,12 +82,12 @@ export class GameRoom {
         try { session.ws.close(1000, 'version'); } catch (err) { /* ya cerrado */ }
         return;
       }
-      if (this.game.humans() >= MAX_PLAYERS) {
-        this.send(session, { t: 'err', reason: 'full' });
-        try { session.ws.close(1000, 'full'); } catch (err) { /* ya cerrado */ }
+      const { ent, reason } = this.game.join(m);
+      if (!ent) {
+        this.send(session, { t: 'err', reason });
+        try { session.ws.close(1000, reason); } catch (err) { /* ya cerrado */ }
         return;
       }
-      const ent = this.game.addPlayer(m.name, m.color);
       session.id = ent.id;
       session.joined = true;
       session.lastInput = now;

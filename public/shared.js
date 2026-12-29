@@ -4,7 +4,7 @@
 // así el servidor y el cliente calculan exactamente lo mismo.
 // ============================================================================
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 // --- Tiempos de la simulación ---
 export const TICK_RATE = 20; // el servidor actualiza el mundo 20 veces por segundo
@@ -99,6 +99,33 @@ export const SPAWN_POINTS = [
   { x: 36, y: 0 }, { x: -36, y: 0 }, { x: 8, y: 36 }, { x: -8, y: -36 }
 ];
 
+// --- Modo 2 contra 2 ---
+// Para esconder el modo (sin borrar nada) poné false y publicá: desaparece el botón y el servidor no abre esas salas.
+export const MODE_2V2_ENABLED = true;
+export const DUEL_ROOMS = 4;
+export const TEAM_SIZE = 2;
+export const TEAM_COLORS = [0, 1]; // color de personaje de cada equipo (Azul y Carmesí)
+
+// Mapas: el de siempre y la arena chica del 2 contra 2 (simétrica: cada equipo sale de un costado)
+export const MAPS = {
+  ffa: { size: MAP_SIZE, half: HALF_MAP, obstacles: OBSTACLES },
+  duel: {
+    size: 32,
+    half: 16,
+    obstacles: [
+      { x: 0, y: 0, w: 2, h: 5, color: 0x353c47 },
+      { x: -7, y: 7, w: 3, h: 3, color: 0x3a414c },
+      { x: 7, y: 7, w: 3, h: 3, color: 0x3a414c },
+      { x: -7, y: -7, w: 3, h: 3, color: 0x3a414c },
+      { x: 7, y: -7, w: 3, h: 3, color: 0x3a414c }
+    ],
+    teamSpawns: [
+      [{ x: -13, y: 2.5 }, { x: -13, y: -2.5 }],
+      [{ x: 13, y: 2.5 }, { x: 13, y: -2.5 }]
+    ]
+  }
+};
+
 // Colores de personaje (índice que viaja por la red)
 export const PLAYER_COLORS = [
   { name: 'Azul', main: '#27407a', dark: '#141f3d', trim: '#5ab0ff' },
@@ -119,12 +146,12 @@ export function clamp(v, lo, hi) {
 }
 
 // Choque contra el borde del mapa y los obstáculos. `pos` es cualquier objeto con x e y.
-export function resolveEnvironmentCollisions(pos, radius) {
-  const limit = HALF_MAP - radius;
+export function resolveEnvironmentCollisions(pos, radius, map = MAPS.ffa) {
+  const limit = map.half - radius;
   pos.x = clamp(pos.x, -limit, limit);
   pos.y = clamp(pos.y, -limit, limit);
 
-  for (const obs of OBSTACLES) {
+  for (const obs of map.obstacles) {
     const halfW = obs.w / 2;
     const halfH = obs.h / 2;
     const closestX = clamp(pos.x, obs.x - halfW, obs.x + halfW);
@@ -171,7 +198,7 @@ export function separatePair(a, b) {
 // Un paso de movimiento de 50 ms (lo usan igual el servidor y la predicción del cliente).
 // `s` es el estado: x, y, dashT, dashCd, lastDx, lastDy, imm, dead.
 // `inp` es la entrada: mx, my (dirección), bl (pedido de escudo, un pulso), dash (pedido de dash).
-export function stepPlayerMovement(s, inp, dt) {
+export function stepPlayerMovement(s, inp, dt, map = MAPS.ffa) {
   if (s.dead) {
     s.dashT = 0;
     s.shieldT = 0;
@@ -214,7 +241,7 @@ export function stepPlayerMovement(s, inp, dt) {
 
   s.x += vx * dt;
   s.y += vy * dt;
-  resolveEnvironmentCollisions(s, CHARACTER_RADIUS);
+  resolveEnvironmentCollisions(s, CHARACTER_RADIUS, map);
   return { moving: moving || dashing, blocking };
 }
 

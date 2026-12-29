@@ -1025,7 +1025,33 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  body.touch #toast { top: calc(206px + var(--sa-t)); bottom: auto; max-width: 56vw; }
  body.touch #combat-banner { top: calc(180px + var(--sa-t)); max-width: 56vw; }
  }
- </style>
+ 
+ /* ===== Modo 2 contra 2 ===== */
+ #duel-btn { margin-top: 10px; padding: 9px; background: #05070b; color: var(--gold-bright); border: 1px solid #8a6a30; border-radius: 8px; font-family: var(--font-display); font-weight: 700; letter-spacing: 2px; cursor: pointer; }
+ #duel-btn[hidden] { display: none; }
+ #duel-modal { position: fixed; inset: 0; z-index: 70; display: none; align-items: center; justify-content: center; padding: 12px; background: rgba(4, 6, 10, 0.88); }
+ #duel-modal.visible { display: flex; }
+ .duel-box { width: min(480px, 96vw); max-height: 94vh; overflow-y: auto; padding: 18px; text-align: center; touch-action: pan-y; }
+ .duel-title { font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: 3px; color: var(--gold-bright); }
+ .duel-hint { font-size: 12px; color: var(--steel); margin: 6px 0 10px; }
+ #duel-server { margin-bottom: 8px; }
+ .duel-room { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; align-items: stretch; margin-bottom: 8px; }
+ .duel-room-name { align-self: center; font-size: 12px; font-weight: 800; color: var(--text); }
+ .duel-team { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 6px; border-radius: 8px; border: 1px solid; background: #05070b; color: var(--text); font-size: 12px; cursor: pointer; }
+ .duel-team span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .duel-team b { font-size: 11px; letter-spacing: 1px; }
+ .duel-team:disabled { cursor: default; opacity: 0.6; }
+ .team0 { border-color: #5ab0ff; } .team0 b { color: #5ab0ff; }
+ .team1 { border-color: #ff7b72; } .team1 b { color: #ff7b72; }
+ #duel-msg { min-height: 16px; font-size: 12px; color: #ff9b94; margin: 4px 0 8px; }
+ #duel-score { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 20; display: none; gap: 12px; align-items: center; padding: 5px 14px; font-weight: 800; font-size: 13px; pointer-events: none; white-space: nowrap; }
+ body.duel #duel-score { display: flex; }
+ #duel-score .num { font-size: 22px; }
+ body.duel #leaderboard { display: none !important; }
+ body.touch #duel-score { top: calc(60px + env(safe-area-inset-top)); padding: 2px 10px; gap: 8px; font-size: 11px; }
+ body.touch #duel-score .num { font-size: 16px; }
+ #duel-score .t0 { color: #5ab0ff; } #duel-score .t1 { color: #ff7b72; }
+</style>
  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 </head>
 <body class="cursor-mano">
@@ -1250,6 +1276,17 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  <div id="tutorial-dots"></div>
  </div>
 
+ <div id="duel-score" class="panel"><span class="t0" data-i18n="team.0">AZUL</span><span class="num t0" id="duel-s0">0</span><span>—</span><span class="num t1" id="duel-s1">0</span><span class="t1" data-i18n="team.1">ROJO</span></div>
+
+ <div id="duel-modal"><div class="duel-box panel">
+ <div class="duel-title" data-i18n="duel.title">2 CONTRA 2</div>
+ <div class="duel-hint" data-i18n="duel.hint">Elegí sala y equipo. Con tus amigos tienen que estar en el mismo servidor y sala. El color lo da el equipo.</div>
+ <select id="duel-server" aria-label="Server" hidden><option value="oracle">South America</option><option value="cloudflare">North America</option></select>
+ <div id="duel-rooms"></div>
+ <div id="duel-msg"></div>
+ <button id="duel-back" class="menu-btn" type="button" data-i18n="duel.back">Volver</button>
+ </div></div>
+
  <div id="net-overlay"><div class="net-box panel"><div class="net-title" data-i18n="net.lostTitle">Conexión perdida</div><div data-i18n="net.lostText">Se cortó la conexión con el servidor.</div><button id="net-reload" class="menu-btn primary" type="button" data-i18n="net.reconnect">Volver a conectar</button></div></div>
 
  <div id="start-screen">
@@ -1273,6 +1310,7 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  <div id="color-dots" class="color-dots"></div>
  </div>
  <button id="play-btn" type="button" data-i18n="start.play">ENTRAR A LA ARENA</button>
+ <button id="duel-btn" type="button" data-i18n="duel.open" hidden>⚔ 2 CONTRA 2</button>
  <div id="net-msg" class="net-msg"></div>
  <button class="lang-btn" type="button" id="lang-btn-start"></button>
  </div>
@@ -1314,7 +1352,7 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  import {
  PROTOCOL_VERSION, TICK_DT, MAX_HP, MAX_MP, LEADER_HP_BONUS, LEADER_MP_BONUS, SPELLS, MAP_SIZE, HALF_MAP, WALL_THICKNESS, OBSTACLES, PLAYER_COLORS,
  SPELL_GLOBAL_INTERVAL, SPELL_MISS_INTERVAL, DASH_COOLDOWN_TOTAL, SHIELD_COOLDOWN, MELEE_INTERVAL, POTION_COOLDOWN_TOTAL,
- clamp, separatePair, stepPlayerMovement, dirFromVector
+ clamp, separatePair, stepPlayerMovement, dirFromVector, MAPS, MODE_2V2_ENABLED, DUEL_ROOMS, TEAM_SIZE
  } from './shared.js';
  const THREE = window.THREE;
 
@@ -1355,6 +1393,8 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  'net.lostTitle': 'Conexión perdida', 'net.lostText': 'Se cortó la conexión con el servidor.', 'net.reconnect': 'Volver a conectar',
  'net.full': 'La sala está llena, probá en un rato.', 'net.idle': 'Te sacamos de la sala por inactividad.', 'net.version': 'Hay una versión nueva: recargá la página.',
  'net.openFail': 'No se pudo abrir la conexión.', 'net.connectFail': 'No se pudo conectar con el servidor.',
+ 'duel.open': '⚔ 2 CONTRA 2', 'duel.title': '2 CONTRA 2', 'duel.hint': 'Elegí sala y equipo. Con tus amigos tienen que estar en el mismo servidor y sala. El color lo da el equipo.', 'duel.back': 'Volver', 'duel.room': 'Sala {n}', 'duel.join': '+ Entrar', 'duel.loading': 'Buscando salas…', 'duel.off': 'El 2 contra 2 no está disponible en este servidor.',
+ 'team.0': 'AZUL', 'team.1': 'ROJO', 'net.teamFull': 'Ese equipo ya está completo.', 'death.byDuel': 'Te eliminó {by}', 'srv.duelKill': 'Eliminaste a {name}',
  'start.name': 'Tu nombre', 'start.play': 'ENTRAR A LA ARENA', 'start.connecting': 'CONECTANDO…',
  'start.pick': 'ELEGÍ TU GUERRERO', 'start.prev': 'Color anterior', 'start.next': 'Color siguiente',
  'help.title': 'CÓMO JUGAR', 'help.move': 'MOVER', 'help.spells': 'HECHIZOS', 'help.actions': 'ACCIONES',
@@ -1421,6 +1461,8 @@ body.cg:not(.touch) .start-right { border-top: 0; border-left: 1px solid rgba(13
  'net.lostTitle': 'Connection lost', 'net.lostText': 'The connection to the server was cut.', 'net.reconnect': 'Reconnect',
  'net.full': 'The room is full, try again in a bit.', 'net.idle': 'You were removed from the room for inactivity.', 'net.version': 'There is a new version: reload the page.',
  'net.openFail': 'Could not open the connection.', 'net.connectFail': 'Could not connect to the server.',
+ 'duel.open': '⚔ 2 VS 2', 'duel.title': '2 VS 2', 'duel.hint': 'Pick a room and a team. You and your friends need the same server and room. Your team sets your color.', 'duel.back': 'Back', 'duel.room': 'Room {n}', 'duel.join': '+ Join', 'duel.loading': 'Looking for rooms…', 'duel.off': '2 vs 2 is not available on this server.',
+ 'team.0': 'BLUE', 'team.1': 'RED', 'net.teamFull': 'That team is already full.', 'death.byDuel': '{by} took you down', 'srv.duelKill': 'You took down {name}',
  'start.name': 'Your name', 'start.play': 'ENTER THE ARENA', 'start.connecting': 'CONNECTING…',
  'start.pick': 'CHOOSE YOUR WARRIOR', 'start.prev': 'Previous color', 'start.next': 'Next color',
  'help.title': 'HOW TO PLAY', 'help.move': 'MOVE', 'help.spells': 'SPELLS', 'help.actions': 'ACTIONS',
@@ -1619,7 +1661,7 @@ if (IS_CRAZY && !IS_TOUCH) {
  }
  const tex = new THREE.CanvasTexture(c);
  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
- tex.repeat.set(MAP_SIZE / 8, MAP_SIZE / 8);
+ tex.repeat.set(1, 1); // lo ajusta buildArena según el tamaño del mapa
  tex.anisotropy = 4;
  return tex;
  }
@@ -1743,16 +1785,23 @@ if (IS_CRAZY && !IS_TOUCH) {
  return new THREE.CanvasTexture(c);
  }
 
+ const torches = [];
+ const arenas = new Map(); // mapa -> grupo ya armado
+ let curMap = MAPS.ffa;
+ function buildArena(map) {
+ const arena = new THREE.Group();
+ const floorTex = makeFloorTexture();
+ floorTex.repeat.set(map.size / 8, map.size / 8);
  // --- Suelo ---
  const floor = new THREE.Mesh(
- new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE),
- new THREE.MeshBasicMaterial({ map: makeFloorTexture() })
+ new THREE.PlaneGeometry(map.size, map.size),
+ new THREE.MeshBasicMaterial({ map: floorTex })
  );
  floor.position.z = -5;
- scene.add(floor);
+ arena.add(floor);
 
  // --- Zonas rúnicas ---
- const zones = [
+ const zones = map === MAPS.duel ? [{ x: 0, y: 0, r: 7, color: 0xc9a24b }] : [
  { x: 0, y: 0, r: 8, color: 0xc9a24b },
  { x: -24, y: 22, r: 9, color: 0x3fa77a },
  { x: 26, y: 20, r: 8, color: 0x8b5cc7 },
@@ -1765,24 +1814,24 @@ if (IS_CRAZY && !IS_TOUCH) {
  new THREE.MeshBasicMaterial({ map: makeRuneTexture(z.color), transparent: true, opacity: 0.42, depthWrite: false })
  );
  disc.position.set(z.x, z.y, -4.8);
- scene.add(disc);
+ arena.add(disc);
  });
 
  // --- Caminos de piedra gastada ---
  const roadMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false });
- const roadH = new THREE.Mesh(new THREE.PlaneGeometry(MAP_SIZE, 4), roadMat);
+ const roadH = new THREE.Mesh(new THREE.PlaneGeometry(map.size, 4), roadMat);
  roadH.position.z = -4.85;
- scene.add(roadH);
- const roadV = new THREE.Mesh(new THREE.PlaneGeometry(4, MAP_SIZE), roadMat);
+ arena.add(roadH);
+ const roadV = new THREE.Mesh(new THREE.PlaneGeometry(4, map.size), roadMat);
  roadV.position.z = -4.85;
- scene.add(roadV);
+ arena.add(roadV);
 
  // --- Muros del borde ---
  const wallConfigs = [
- { w: MAP_SIZE + WALL_THICKNESS * 2, h: WALL_THICKNESS, x: 0, y: HALF_MAP + WALL_THICKNESS / 2 },
- { w: MAP_SIZE + WALL_THICKNESS * 2, h: WALL_THICKNESS, x: 0, y: -HALF_MAP - WALL_THICKNESS / 2 },
- { w: WALL_THICKNESS, h: MAP_SIZE, x: -HALF_MAP - WALL_THICKNESS / 2, y: 0 },
- { w: WALL_THICKNESS, h: MAP_SIZE, x: HALF_MAP + WALL_THICKNESS / 2, y: 0 }
+ { w: map.size + WALL_THICKNESS * 2, h: WALL_THICKNESS, x: 0, y: map.half + WALL_THICKNESS / 2 },
+ { w: map.size + WALL_THICKNESS * 2, h: WALL_THICKNESS, x: 0, y: -map.half - WALL_THICKNESS / 2 },
+ { w: WALL_THICKNESS, h: map.size, x: -map.half - WALL_THICKNESS / 2, y: 0 },
+ { w: WALL_THICKNESS, h: map.size, x: map.half + WALL_THICKNESS / 2, y: 0 }
  ];
  const wallGlowMat = new THREE.MeshBasicMaterial({ color: 0x6a5acd, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
  wallConfigs.forEach(({ w, h, x, y }) => {
@@ -1794,20 +1843,18 @@ if (IS_CRAZY && !IS_TOUCH) {
  new THREE.MeshBasicMaterial({ map: wallTex })
  );
  mesh.position.set(x, y, -4.5);
- scene.add(mesh);
+ arena.add(mesh);
  // Línea de barrera mágica en el borde interior
  const horizontal = w > h;
  const glow = new THREE.Mesh(new THREE.PlaneGeometry(horizontal ? w : 0.12, horizontal ? 0.12 : h), wallGlowMat);
  const gx = horizontal ? x : x + (x > 0 ? -WALL_THICKNESS / 2 : WALL_THICKNESS / 2);
  const gy = horizontal ? y + (y > 0 ? -WALL_THICKNESS / 2 : WALL_THICKNESS / 2) : y;
  glow.position.set(gx, gy, -4.45);
- scene.add(glow);
+ arena.add(glow);
  });
 
  // --- Obstáculos / Estructuras de piedra ---
- const obstacles = OBSTACLES;
-
- obstacles.forEach((obs) => {
+ map.obstacles.forEach((obs) => {
  const group = new THREE.Group();
  group.position.set(obs.x, obs.y, -4.4);
 
@@ -1823,18 +1870,17 @@ if (IS_CRAZY && !IS_TOUCH) {
  new THREE.MeshBasicMaterial({ map: makeBlockTexture(obs.w, obs.h, obs.color) })
  );
  group.add(block);
- scene.add(group);
+ arena.add(group);
  });
 
  // --- Antorchas con luz parpadeante ---
  const flameTex = makeGlowTexture(255, 170, 70);
  const haloTex = makeGlowTexture(255, 140, 50);
- const torches = [];
- [
+ (map === MAPS.duel ? [[-15, 15], [15, 15], [-15, -15], [15, -15], [0, 10], [0, -10]] : [
  [-10, 7.6], [-14, 12.6], [12, 9.8], [16.8, 12], [-13.4, -8.6], [-13.4, -15.4],
  [10, -11.6], [14.4, -16.4], [-3.4, 26], [3.4, 26], [-3.4, -26], [3.4, -26],
  [-26, 9], [26, 0], [0, 7], [0, -7], [-7, 0], [7, 0], [-34, -34], [34, 34]
- ].forEach(([x, y], i) => {
+ ]).forEach(([x, y], i) => {
  const group = new THREE.Group();
  group.position.set(x, y, -4.3);
 
@@ -1858,9 +1904,22 @@ if (IS_CRAZY && !IS_TOUCH) {
  flame.position.set(0, 0.18, 0.05);
  group.add(flame);
 
- scene.add(group);
+ arena.add(group);
  torches.push({ halo, flame, phase: i * 1.7 });
  });
+
+ return arena;
+ }
+ function setArena(map) {
+ curMap = map;
+ if (!arenas.has(map)) {
+ const g = buildArena(map);
+ arenas.set(map, g);
+ scene.add(g);
+ }
+ for (const [m, g] of arenas) g.visible = m === map;
+ }
+ setArena(MAPS.ffa);
 
  function updateTorches(time) {
  for (const t of torches) {
@@ -3303,7 +3362,7 @@ const tk = (a) => `<span class="kc kc-s">${keyName(bindings[a])}</span>`;
  // ===================== Red: conexión, personajes y eventos del servidor =====================
  const DIR_NAMES = ['front', 'back', 'left', 'right'];
  const INTERP_MS = 100; // los demás se dibujan 100 ms "en el pasado" para que se vean suaves
- const net = { ws: null, state: 'idle', offset: null, rtt: 0, myId: 0, joined: false, playing: false, lost: false, lastError: '' };
+ const net = { mode: 'ffa', duel: null, myTeam: -1, ws: null, state: 'idle', offset: null, rtt: 0, myId: 0, joined: false, playing: false, lost: false, lastError: '' };
  const ents = new Map();
  const nameCache = new Map();
  const orbs = [];
@@ -3355,7 +3414,7 @@ const tk = (a) => `<span class="kc kc-s">${keyName(bindings[a])}</span>`;
  }
  charObj.root.visible = false;
  scene.add(charObj.root);
- e = { id: info.id, name: info.name, color: info.color, bot: !!info.bot, dotColor: c.trim, charObj, buf: [], x: 0, y: 0, hp: MAX_HP, flags: 0, dead: false, seen: false };
+ e = { id: info.id, team: info.team, name: info.name, color: info.color, bot: !!info.bot, dotColor: c.trim, charObj, buf: [], x: 0, y: 0, hp: MAX_HP, flags: 0, dead: false, seen: false };
  ents.set(info.id, e);
  return e;
  }
@@ -3477,7 +3536,7 @@ const tk = (a) => `<span class="kc kc-s">${keyName(bindings[a])}</span>`;
  v.textContent = victimName;
  const p = document.createElement('span');
  p.className = 'kf-pts';
- p.textContent = `+${pts}`;
+ p.textContent = pts ? `+${pts}` : '';
  el.append(k, document.createTextNode(' ' + t(wasLeader ? 'kf.leader' : 'kf.kill') + ' '), v, p);
  killfeedEl.appendChild(el);
  killfeedItems.push({ el, t: gameTime });
@@ -3597,7 +3656,7 @@ const tk = (a) => `<span class="kc kc-s">${keyName(bindings[a])}</span>`;
  }
  else if (m.t === 'pet') showToast(IS_TOUCH ? t('toast.petByTouch', { by: m.by }) : t('toast.petBy', { by: m.by, key: keyName(bindings.spell4) }));
  else if (m.t === 'death') {
- document.getElementById('death-by').textContent = m.by ? t('death.by', { by: m.by, lost: m.lost }) : '';
+ document.getElementById('death-by').textContent = m.by ? t(net.mode === '2v2' ? 'death.byDuel' : 'death.by', { by: m.by, lost: m.lost }) : '';
  setSpellCursor(null);
  }
  }
@@ -3608,6 +3667,10 @@ let snapLeaderId = 0;
 const maxHpOf = (id) => MAX_HP + (id === snapLeaderId ? LEADER_HP_BONUS : 0);
 const maxMpOf = (id) => MAX_MP + (id === snapLeaderId ? LEADER_MP_BONUS : 0);
 function onSnapshot(s) {
+ if (s.ts) {
+ document.getElementById('duel-s0').textContent = s.ts[0];
+ document.getElementById('duel-s1').textContent = s.ts[1];
+ }
  snapLeaderId = s.ld || 0;
  net.offset = net.offset === null ? s.st - performance.now() : net.offset * 0.9 + (s.st - performance.now()) * 0.1;
  // Primero los eventos (pueden crear personajes), después las posiciones
@@ -3634,8 +3697,12 @@ function onSnapshot(s) {
  net.joined = true;
  net.offset = m.st - performance.now();
  for (const id of [...ents.keys()]) removeEntity(id);
+ net.mode = m.mode === '2v2' ? '2v2' : 'ffa';
+ document.body.classList.toggle('duel', net.mode === '2v2');
+ setArena(net.mode === '2v2' ? MAPS.duel : MAPS.ffa);
  m.ents.forEach(addEntity);
  const me = ents.get(m.id);
+ net.myTeam = me.team === undefined ? -1 : me.team;
  player = me.charObj.root;
  playerChar = me.charObj;
  playerStats.name = me.name;
@@ -3650,12 +3717,12 @@ function onSnapshot(s) {
  pingEl.textContent = `${Math.round(net.rtt)} ms`;
  pingEl.className = net.rtt < 80 ? 'ping-good' : net.rtt < 150 ? 'ping-warn' : 'ping-bad';
  if (net.playing) {
- badPing = net.rtt > 400 ? badPing + 1 : 0; // 8 pongs seguidos (~16 s) con más de 400 ms
+ badPing = net.rtt > 400 && net.mode !== '2v2' ? badPing + 1 : 0; // 8 pongs seguidos (~16 s) con más de 400 ms
  if (badPing >= 8) { badPing = 0; probeOther(); }
  }
  break;
  case 'err':
- net.lastError = m.reason === 'full' ? 'net.full' : m.reason === 'idle' ? 'net.idle' : 'net.version';
+ net.lastError = m.reason === 'teamfull' ? 'net.teamFull' : m.reason === 'full' ? 'net.full' : m.reason === 'idle' ? 'net.idle' : 'net.version';
  break;
  default: break;
  }
@@ -3665,6 +3732,7 @@ function onSnapshot(s) {
  function connectFailed(text) {
  netMsgEl.dataset.k = text;
  netMsgEl.textContent = t(text);
+ duelMsgEl.textContent = net.duel ? t(text) : '';
  playBtnEl.disabled = false;
  playBtnEl.textContent = t('start.play');
  net.state = 'idle';
@@ -3750,8 +3818,11 @@ function onSnapshot(s) {
  probeServer(otherServer(server)).then((r) => { if (r && r.ping < OK_PING_MS) switchServer(); }).finally(() => { probing = false; });
  }
 
- function beginConnect() {
+ // duel: null = arena principal; { room, team } = sala de 2 contra 2
+function beginConnect(duel = null) {
  if (net.state === 'connecting' || net.state === 'open') return;
+ net.duel = duel;
+ duelMsgEl.textContent = duel ? t('start.connecting') : '';
  const name = (nameInputEl.value.trim() || t('player.default')).slice(0, 14);
  try { localStorage.setItem('arena_name', name); } catch (err) { /* ignorar */ }
  netMsgEl.dataset.k = '';
@@ -3761,7 +3832,7 @@ function onSnapshot(s) {
  ensureAudio();
  net.state = 'connecting';
  // espera (hasta 2,5 s) a que termine la elección automática de servidor
- Promise.race([pickPromise, new Promise((r) => setTimeout(r, 2500))]).then(() => connectRoom(name, net.wantRoom || 1));
+ Promise.race([pickPromise, new Promise((r) => setTimeout(r, 2500))]).then(() => connectRoom(name, net.duel ? net.duel.room : net.wantRoom || 1));
  }
 
  // Si la sala está llena, se prueba la siguiente (2, 3...) hasta MAX_ROOMS
@@ -3772,7 +3843,7 @@ function onSnapshot(s) {
  try {
  const override = new URLSearchParams(location.search).get('ws'); // solo para pruebas locales
  const base = override || (MULTI ? `wss://${SERVER_HOSTS[server]}/ws` : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
- ws = new WebSocket(`${base}${base.includes('?') ? '&' : '?'}room=${room}`);
+ ws = new WebSocket(`${base}${base.includes('?') ? '&' : '?'}room=${room}${net.duel ? '&mode=2v2' : ''}`);
  } catch (err) {
  connectFailed('net.openFail');
  return;
@@ -3783,7 +3854,7 @@ function onSnapshot(s) {
  ws.onopen = () => {
  clearTimeout(connTimeout);
  net.state = 'open';
- sendNet({ t: 'join', v: PROTOCOL_VERSION, name, color: colorIndex });
+ sendNet({ t: 'join', v: PROTOCOL_VERSION, name, color: colorIndex, team: net.duel ? net.duel.team : undefined });
  pingTimer = setInterval(() => sendNet({ t: 'ping', c: performance.now() }), 2000);
  };
  ws.onmessage = (ev) => {
@@ -3798,9 +3869,12 @@ function onSnapshot(s) {
  cgCall((g) => g.leftRoom());
  clearTimeout(connTimeout);
  if (net.playing) {
- if (!net.lastError && switchServer()) return; // se cortó solo: pasa al otro servidor
+ if (!net.lastError && !net.duel && switchServer()) return; // se cortó solo: pasa al otro servidor (en 2v2 no: te separaría de tus amigos)
  net.lost = true;
  netOverlayEl.classList.add('visible');
+ } else if (net.duel) {
+ connectFailed(net.lastError || 'net.connectFail');
+ openDuel();
  } else if (net.lastError === 'net.full' && room < MAX_ROOMS) {
  net.state = 'idle';
  connectRoom(name, room + 1);
@@ -3813,7 +3887,96 @@ function onSnapshot(s) {
  ws.onerror = () => {};
  }
 
- playBtnEl.addEventListener('click', beginConnect);
+ playBtnEl.addEventListener('click', () => beginConnect());
+
+ // ---------- Salas de 2 contra 2 ----------
+ const duelBtnEl = document.getElementById('duel-btn');
+ const duelModalEl = document.getElementById('duel-modal');
+ const duelRoomsEl = document.getElementById('duel-rooms');
+ const duelMsgEl = document.getElementById('duel-msg');
+ const duelServerEl = document.getElementById('duel-server');
+ let duelTimer = null;
+ let duelData = null; // [sala][{name, team}]
+
+ function renderDuelRooms() {
+ duelRoomsEl.innerHTML = '';
+ if (!duelData) return;
+ duelData.forEach((players, i) => {
+ const row = document.createElement('div');
+ row.className = 'duel-room';
+ const label = document.createElement('div');
+ label.className = 'duel-room-name';
+ label.textContent = t('duel.room', { n: i + 1 });
+ row.appendChild(label);
+ for (const team of [0, 1]) {
+ const names = players.filter((p) => p.team === team).map((p) => p.name);
+ const btn = document.createElement('button');
+ btn.type = 'button';
+ btn.className = 'duel-team team' + team;
+ btn.disabled = names.length >= TEAM_SIZE;
+ const title = document.createElement('b');
+ title.textContent = t('team.' + team);
+ btn.appendChild(title);
+ for (let k = 0; k < TEAM_SIZE; k++) {
+ const line = document.createElement('span');
+ line.textContent = names[k] || (btn.disabled ? '' : t('duel.join'));
+ btn.appendChild(line);
+ }
+ btn.addEventListener('click', () => beginConnect({ room: i + 1, team }));
+ row.appendChild(btn);
+ }
+ duelRoomsEl.appendChild(row);
+ });
+ }
+
+ // En localhost se consulta al servidor local
+ function refreshDuelRooms() {
+ if (net.playing) return;
+ duelServerEl.value = server;
+ const url = MULTI ? `https://${SERVER_HOSTS[server]}/rooms2v2` : '/rooms2v2';
+ const asked = server;
+ fetch(url, { cache: 'no-store' })
+ .then((r) => r.json())
+ .then((j) => {
+ if (asked !== server) return;
+ duelData = j.rooms.slice(0, DUEL_ROOMS);
+ if (duelMsgEl.textContent === t('duel.loading') || duelMsgEl.textContent === t('duel.off')) duelMsgEl.textContent = '';
+ renderDuelRooms();
+ })
+ .catch(() => { duelData = null; renderDuelRooms(); duelMsgEl.textContent = t('duel.off'); });
+ }
+
+ function openDuel() {
+ if (!MODE_2V2_ENABLED) return;
+ duelModalEl.classList.add('visible');
+ if (!duelData) duelMsgEl.textContent = t('duel.loading');
+ clearInterval(duelTimer);
+ duelTimer = setInterval(refreshDuelRooms, 2500);
+ pickPromise.then(refreshDuelRooms);
+ }
+
+ function closeDuel() {
+ duelModalEl.classList.remove('visible');
+ clearInterval(duelTimer);
+ duelMsgEl.textContent = '';
+ }
+
+ duelBtnEl.hidden = !MODE_2V2_ENABLED;
+ duelBtnEl.addEventListener('click', openDuel);
+ document.getElementById('duel-back').addEventListener('click', closeDuel);
+ duelServerEl.hidden = !MULTI;
+ duelServerEl.addEventListener('change', () => {
+ serverManual = true;
+ setServer(duelServerEl.value);
+ duelData = null;
+ renderDuelRooms();
+ refreshDuelRooms();
+ });
+ // Si venís de salir de una partida de 2 contra 2, se vuelve a abrir la lista de salas
+ if (ssGet('arena_duel') === '1') {
+ ssSet('arena_duel', '');
+ setTimeout(openDuel, 100);
+ }
  nameInputEl.addEventListener('keydown', (e) => {
  if (e.key === 'Enter') beginConnect();
  });
@@ -3822,13 +3985,14 @@ function onSnapshot(s) {
  // Si la página se reinició por un cambio automático de servidor, entra sola
  if (MULTI && ssGet('arena_autojoin') === '1') {
  ssSet('arena_autojoin', '');
- setTimeout(beginConnect, 300);
+ setTimeout(() => beginConnect(), 300);
  }
 
  // Cuando llega el primer estado mío, empieza el juego
  function startPlaying() {
  net.playing = true;
  startScreenEl.classList.add('hidden');
+ closeDuel();
  nameInputEl.blur();
  stopPreview();
  gameStarted = true;
@@ -3838,9 +4002,9 @@ function onSnapshot(s) {
  camera.position.x = pred.x;
  camera.position.y = pred.y;
  ensureAudio();
- startTutorialIfNeeded();
+ if (net.mode !== '2v2') startTutorialIfNeeded();
  cgCall((g) => {
-   g.updateRoom({ roomId: `${server}-${net.room}`, isJoinable: true, inviteParams: { server, room: String(net.room) } });
+   g.updateRoom({ roomId: `${server}-${net.mode === '2v2' ? '2v2-' : ''}${net.room}`, isJoinable: true, inviteParams: { server, room: String(net.room), mode: net.mode } });
    g.gameplayStart();
  });
  updateLeaderboard();
@@ -3910,7 +4074,7 @@ function onSnapshot(s) {
  }
 
  function stepPrediction(inp) {
- stepPlayerMovement(pred, inp, TICK_DT);
+ stepPlayerMovement(pred, inp, TICK_DT, curMap);
  pushOutFromOthers(pred);
  if (pred.dashCd > 0) pred.dashCd = Math.max(0, pred.dashCd - TICK_DT);
  if (pred.shieldCd > 0) pred.shieldCd = Math.max(0, pred.shieldCd - TICK_DT);
@@ -4021,11 +4185,13 @@ function onSnapshot(s) {
  }
 
  // ---------- Acciones ----------
- function findEnemyAt(worldPos) {
+ // En 2 contra 2: friendly = buscar compañeros (Disipar); si no, rivales
+ function findEnemyAt(worldPos, friendly = false) {
  let hit = null;
  let closest = Infinity;
  for (const e of ents.values()) {
  if (e.id === net.myId || e.dead || !e.seen) continue;
+ if (net.mode === '2v2' && (e.team === net.myTeam) !== friendly) continue;
  const dx = Math.abs(worldPos.x - e.x);
  const dy = worldPos.y - e.y;
  if (dx <= 0.44 && dy >= -0.35 && dy <= 1.02) {
@@ -4057,7 +4223,7 @@ function onSnapshot(s) {
  const dySelf = worldPos.y - player.position.y;
  const self = spell.cleanse && dxSelf <= 0.44 && dySelf >= -0.35 && dySelf <= 1.02;
 
- const hitTarget = self || !!findEnemyAt(worldPos);
+ const hitTarget = self || !!findEnemyAt(worldPos, !!spell.cleanse);
  sendNet({ t: 'cast', id: spell.id, x: r2(worldPos.x), y: r2(worldPos.y), rt: Math.round(renderServerTime()), self: self ? 1 : 0 });
  if (!IS_TOUCH) setSpellCursor(null); // en celular queda elegido para tirarlo varias veces (se suelta tocando el botón de nuevo)
  // Se anticipa la espera: completa si apunta a alguien, corta si falla (el servidor lo confirma)
@@ -4434,6 +4600,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  document.getElementById('leave-btn').addEventListener('click', () => {
  net.lastError = 'leave'; // evita que el cambio automático de servidor lo tome como una caída
  ssSet('arena_noauto', '1'); // al volver al inicio no se entra solo
+ if (net.mode === '2v2') ssSet('arena_duel', '1');
  cgCall((g) => { g.gameplayStop(); g.leftRoom(); });
  try { net.ws.close(); } catch (err) { /* ignorar */ }
  location.reload();
@@ -4807,7 +4974,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
 
  function drawMinimap() {
  const size = minimapCanvas.width;
- const scale = size / MAP_SIZE;
+ const scale = size / curMap.size;
 
  mCtx.fillStyle = '#161b22';
  mCtx.fillRect(0, 0, size, size);
@@ -4816,8 +4983,8 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  mCtx.fillRect(size / 2 - 3, 0, 6, size);
 
  mCtx.fillStyle = '#484f58';
- for (const obs of obstacles) {
- mCtx.fillRect((obs.x + HALF_MAP - obs.w / 2) * scale, (HALF_MAP - obs.y - obs.h / 2) * scale, obs.w * scale, obs.h * scale);
+ for (const obs of curMap.obstacles) {
+ mCtx.fillRect((obs.x + curMap.half - obs.w / 2) * scale, (curMap.half - obs.y - obs.h / 2) * scale, obs.w * scale, obs.h * scale);
  }
  mCtx.strokeStyle = '#58a6ff';
  mCtx.lineWidth = 2;
@@ -4827,8 +4994,8 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  const leaderId = topRow && topRow[1] > 0 && !topRow[4] ? topRow[0] : 0;
  for (const e of ents.values()) {
  if (e.id === net.myId || e.dead || !e.seen) continue;
- const mx = (e.x + HALF_MAP) * scale;
- const my = (HALF_MAP - e.y) * scale;
+ const mx = (e.x + curMap.half) * scale;
+ const my = (curMap.half - e.y) * scale;
  mCtx.fillStyle = e.dotColor;
  mCtx.beginPath();
  mCtx.arc(mx, my, 3.0, 0, Math.PI * 2);
@@ -4842,8 +5009,8 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  }
  }
  if (net.playing && playerDeadTimer <= 0) {
- const px = (player.position.x + HALF_MAP) * scale;
- const py = (HALF_MAP - player.position.y) * scale;
+ const px = (player.position.x + curMap.half) * scale;
+ const py = (curMap.half - player.position.y) * scale;
  mCtx.strokeStyle = '#ffffff';
  mCtx.lineWidth = 1.4;
  mCtx.beginPath();
@@ -5041,6 +5208,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
  renderColorPicker();
  renderControlsList();
  updateLeaderboard();
+ renderDuelRooms();
  if (netMsgEl.dataset.k) netMsgEl.textContent = t(netMsgEl.dataset.k);
  if (net.state === 'connecting') playBtnEl.textContent = t('start.connecting');
  else if (!playBtnEl.disabled) playBtnEl.textContent = t('start.play');
@@ -5075,6 +5243,11 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
    const room = p ? parseInt(p.room, 10) : 0;
    if (!(room >= 1 && room <= MAX_ROOMS)) return false;
    if (MULTI && SERVER_HOSTS[p.server]) { serverManual = true; setServer(p.server); }
+   if (p.mode === '2v2') {
+     if (!MODE_2V2_ENABLED || room > DUEL_ROOMS) return false;
+     net.inviteDuel = { room }; // el servidor elige el equipo con lugar
+     return true;
+   }
    net.wantRoom = room;
    return true;
  }
@@ -5101,7 +5274,7 @@ case 'orb': tone({ type: 'sine', f0: 880, f1: 1400, dur: 0.09, vol: 0.07 }); bre
    ssSet('arena_noauto', '');
    const invited = cgUseInvite(pending) || (!stay && cgUseInvite(cg.game.inviteParams));
    if (invited || (!stay && cg.game.isInstantMultiplayer)) {
-     beginConnect();
+     beginConnect(net.inviteDuel || null);
      // sin un toque del jugador el navegador deja el sonido en pausa: se activa con el primero
      for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, ensureAudio, { once: true });
    }

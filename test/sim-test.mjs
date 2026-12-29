@@ -294,5 +294,46 @@ console.log('Los bots se van cuando hay 8 jugadores reales');
   check('al bajar a 7 jugadores vuelve 1 bot', g.humans() === 7 && bots() === 1, 'humanos=' + g.humans() + ' bots=' + bots());
 }
 
+console.log('2 contra 2');
+{
+  const g = new Game({ mode: '2v2' });
+  check('arranca sin bots ni orbes', g.entities.size === 0 && g.orbs.length === 0);
+  const a1 = g.addPlayer('A1', 5, 0), a2 = g.addPlayer('A2', 5, 0);
+  check('el color lo da el equipo', a1.color === 0 && a2.color === 0);
+  check('no entra un tercero al mismo equipo', g.join({ name: 'X', team: 0 }).reason === 'teamfull');
+  const b1 = g.join({ name: 'B1', team: 1 }).ent, b2 = g.join({ name: 'B2' }).ent;
+  check('sin elegir equipo va al que tiene lugar', b2.team === 1);
+  check('con 4 la sala está llena', g.join({ name: 'X', team: 1 }).reason === 'full');
+  check('cada equipo sale de su lado', a1.x < 0 && a2.x < 0 && b1.x > 0 && b2.x > 0);
+  check('la lista de la sala muestra los 4', g.roster().length === 4 && g.roster().filter((p) => p.team === 1).length === 2);
+
+  const cast = (e, id, t) => { e.spellCd = 0; e.mp = MAX_MP; g.handleCast(e.id, { id, x: t.x, y: t.y + 0.3, rt: g.time * 1000 }); };
+  place(a1, -5, 10); place(a2, -4, 10); place(b1, 2, 10); place(b2, 8, -10);
+  g.update(TICK_DT);
+  cast(a1, 2, a2);
+  check('un hechizo de daño no le pega al compañero', a2.hp === MAX_HP && a1.mp === MAX_MP);
+  cast(a1, 2, b1);
+  check('sí le pega al rival', b1.hp === MAX_HP - SPELLS[2].damage);
+  a2.imm = 5; cast(a1, 4, a2);
+  check('Disipar libera al compañero', a2.imm === 0);
+  b1.imm = 5; cast(a1, 4, b1);
+  check('Disipar no afecta al rival', b1.imm > 0);
+
+  place(a1, 0, 10); place(a2, 0.8, 10); place(b1, -3, -10);
+  a1.meleeCd = 0; g.handleMelee(a1.id);
+  check('el espadazo no lastima al compañero', a2.hp === MAX_HP);
+
+  b1.hp = 1; place(b1, 2, 10); g.update(TICK_DT); cast(a1, 2, b1);
+  check('la baja suma al marcador del equipo', g.teamScore[0] === 1 && g.teamScore[1] === 0 && g.snapshotFor(a1.id).ts[0] === 1);
+  check('no hay líder ni vida extra', g.leaderId === 0 && a1.maxHp === MAX_HP);
+  run(g, RESPAWN_TIME + 0.2);
+  check('reaparece en su lado', !b1.dead && b1.x > 0);
+
+  place(a1, 15.5, 0); g.__seq = 1000; for (let i = 0; i < 20; i++) { inp(g, a1.id, { mx: 1 }); g.update(TICK_DT); }
+  check('la arena es chica (no se sale de 32x32)', a1.x <= 16 && a1.y <= 16);
+  for (const e of [a1, a2, b1, b2]) g.removePlayer(e.id);
+  check('al vaciarse la sala el marcador vuelve a cero', g.teamScore[0] === 0);
+}
+
 console.log(`\n${passed} bien, ${failed} con fallas`);
 process.exit(failed ? 1 : 0);

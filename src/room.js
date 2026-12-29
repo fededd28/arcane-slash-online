@@ -2,7 +2,7 @@
 // ARCANE SLASH ONLINE - sala de juego (Durable Object de Cloudflare)
 // Una sola sala global: corre la simulación y habla con los jugadores por WebSocket.
 // ============================================================================
-import { Game, MAX_PLAYERS } from './sim.js';
+import { Game } from './sim.js';
 import { TICK_DT, PROTOCOL_VERSION } from '../public/shared.js';
 
 const MAX_MESSAGE_BYTES = 2048;
@@ -22,9 +22,16 @@ export class GameRoom {
   }
 
   async fetch(request) {
-    // Consulta interna del Worker (/status): cuántos jugadores reales hay en esta sala
-    if (new URL(request.url).pathname === '/status') {
+    const url = new URL(request.url);
+    // Cada Durable Object es siempre del mismo modo (lo define su nombre en worker.js)
+    if (url.searchParams.get('mode') === '2v2' && !this.game.duel) this.game = new Game({ mode: '2v2' });
+
+    // Consultas internas del Worker: cuántos jugadores reales hay (/status) o quiénes son (/roster)
+    if (url.pathname === '/status') {
       return new Response(String(this.game.humans()));
+    }
+    if (url.pathname === '/roster') {
+      return new Response(JSON.stringify(this.game.roster()));
     }
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Se esperaba una conexión WebSocket', { status: 426 });
@@ -74,12 +81,12 @@ export class GameRoom {
         session.ws.close(1000, 'version');
         return;
       }
-      if (this.game.humans() >= MAX_PLAYERS) {
-        this.send(session, { t: 'err', reason: 'full' });
-        session.ws.close(1000, 'full');
+      const { ent, reason } = this.game.join(m);
+      if (!ent) {
+        this.send(session, { t: 'err', reason });
+        session.ws.close(1000, reason);
         return;
       }
-      const ent = this.game.addPlayer(m.name, m.color);
       session.id = ent.id;
       session.joined = true;
       session.lastInput = now;

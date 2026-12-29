@@ -14,7 +14,7 @@ corto y claro.
 
 ## Comandos (desde `E:\arcane-slash-online`)
 ```
-npm test          # 51 pruebas de las reglas del servidor (deben dar 0 fallas)
+npm test          # pruebas de las reglas del servidor (deben dar 0 fallas)
 npm run dev       # servidor local en http://localhost:8787 (reiniciar para ver cambios de public/)
 node test/e2e.mjs [ws://127.0.0.1:8787/ws]   # prueba de punta a punta (con npm run dev andando)
 git add . && git commit -m "..." && git push
@@ -54,6 +54,12 @@ Dentro de `public/index.html`, buscá por nombre: `drawWarlockFrame` / `createWa
 - Los **bots** viven en el servidor; con 8 jugadores reales o más no queda ninguno. Con menos de 8 personajes se completan.
 - Si cambian los mensajes cliente↔servidor: subir `PROTOCOL_VERSION` en `shared.js`.
 - **Idiomas (es/en):** todos los textos están en la tabla `I18N` de `public/index.html` (función `t(clave)`; en el HTML, `data-i18n`). Se elige por el idioma del navegador y hay botón 🌐. Los avisos del servidor (`toast`) mandan una clave (`k`) y datos (`a`), no texto: la traducción `srv.<clave>` está en la tabla. Todo texto nuevo va en los dos idiomas.
+
+## Modo 2 contra 2 (secundario, se puede esconder)
+- **Sacarlo** = `MODE_2V2_ENABLED = false` en `public/shared.js` y publicar. **Volver a ponerlo** = `true` y publicar. **No borrar el código.**
+- 4 salas (`DUEL_ROOMS`) de 2 contra 2, aparte de las principales (`/ws?mode=2v2&room=N`, lista en `/rooms2v2`). Arena 32×32 en `MAPS.duel`.
+- Sin bots, orbes, líder ni puntos: marcador de bajas por equipo, reaparecen a los 5 s. Sin fuego amigo; Disipar sirve para uno mismo o el compañero.
+- El color lo da el equipo (Azul / Rojo). En Crazy Games el cambio se ve recién al subir la carpeta de nuevo.
 
 ## Crazy Games
 Es el mismo juego: `IS_CRAZY` en `public/index.html` (dominio de Crazy Games, o `?cg=1` para verlo en local) oculta el botón de pantalla completa
