@@ -2893,6 +2893,51 @@ if (IS_CRAZY && !IS_TOUCH) {
  }
 
 
+ // Estela del dash: copias del personaje teñidas de su color y rayas que quedan atrás y se apagan
+ function spawnDashGhost(charObj, x, y, dx, dy) {
+ const cv = makeCanvas(128, 128);
+ const g = cv.getContext('2d');
+ g.drawImage(charObj.canvas, 0, 0);
+ g.globalCompositeOperation = 'source-atop';
+ g.globalAlpha = 0.75;
+ g.fillStyle = charObj.outfit.trimColor;
+ g.fillRect(0, 0, 128, 128);
+ const tex = new THREE.CanvasTexture(cv);
+ const group = new THREE.Group();
+ group.position.set(x, y, -y * 0.01 - 0.004); // justo detrás del personaje
+ const ghost = fxSprite(tex, 1.45, 0, 0.34, 0, 0.85);
+ const color = new THREE.Color(charObj.outfit.trimColor);
+ const streaks = [-0.22, 0.02, 0.26].map((off) => {
+ const q = fxQuad(0.7, 0.065, color, 0.9);
+ q.position.set(-dy * off, 0.3 + dx * off, 0.001);
+ q.rotation.z = Math.atan2(dy, dx);
+ return q;
+ });
+ group.add(ghost, ...streaks);
+ scene.add(group);
+ activeFX.push({ group, life: 0.28, maxLife: 0.28, dispose() { tex.dispose(); },
+ update(dt, alpha) {
+ ghost.material.opacity = alpha * 0.85;
+ for (const q of streaks) { q.material.opacity = alpha * 0.9; q.scale.x = 0.35 + alpha * 0.65; }
+ } });
+ }
+
+ // Se llama en cada cuadro: mientras dura el dash deja una copia cada 0,35 de recorrido
+ function updateDashTrail(o, dashing, x, y, dt) {
+ o.trailT = dashing ? 0.12 : Math.max(0, (o.trailT || 0) - dt);
+ let last = o.trailPos;
+ if (o.trailT <= 0 || !last) { o.trailPos = { x, y }; return; }
+ const dist = Math.hypot(x - last.x, y - last.y);
+ if (dist > 4) { o.trailPos = { x, y }; return; } // reapareció en otro lado
+ const dx = (x - last.x) / (dist || 1);
+ const dy = (y - last.y) / (dist || 1);
+ while (Math.hypot(x - last.x, y - last.y) >= 0.35) {
+ spawnDashGhost(o.charObj, last.x, last.y, dx, dy);
+ last = { x: last.x + dx * 0.35, y: last.y + dy * 0.35 };
+ }
+ o.trailPos = last;
+ }
+
  // 5. Efecto cuando fallás el clic del hechizo
  function spawnMissFX(targetPos, color) {
  const group = new THREE.Group();
@@ -3485,6 +3530,7 @@ const tk = (a) => `<span class="kc kc-s">${keyName(bindings[a])}</span>`;
  c.dir = DIR_NAMES[b.dir] || 'front';
  c.isBlocking = !!(b.flags & 1);
  c.root.visible = !e.dead && e.seen;
+ updateDashTrail(e, !e.dead && e.seen && !!(b.flags & 32), x, y, dt);
  c.hpBar.scale.x = Math.max(0.001, b.hp / maxHpOf(e.id));
  updateWarlockVisuals(c, dt, !!(b.flags & 16), !!(b.flags & 2));
  }
@@ -4244,6 +4290,7 @@ function beginConnect(duel = null) {
  playerChar.hpBar.scale.x = Math.max(0.001, playerHp / maxHpOf(net.myId));
  playerChar.mpBar.scale.x = Math.max(0.001, playerMp / maxMpOf(net.myId));
  updateWarlockVisuals(playerChar, dt, !dead && !frozen && (hasDir || pred.dashT > 0), frozen);
+ updateDashTrail(me, !dead && !frozen && pred.dashT > 0, p.x, p.y, dt);
  }
 
  // ---------- Acciones ----------

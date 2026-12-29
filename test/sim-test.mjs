@@ -294,6 +294,16 @@ console.log('Los bots se van cuando hay 8 jugadores reales');
   check('al bajar a 7 jugadores vuelve 1 bot', g.humans() === 7 && bots() === 1, 'humanos=' + g.humans() + ' bots=' + bots());
 }
 
+console.log('Dash');
+{
+  const g = new Game();
+  const p = g.addPlayer('Dasher', 0);
+  const dashing = () => g.snapshotFor(p.id).p.find((r) => r[0] === p.id)[6] & 32;
+  check('sin dash no hay estela', !dashing());
+  g.handleInput(p.id, { seq: 1, mx: 1, my: 0, dash: true });
+  check('durante el dash el estado lo avisa (para la estela)', !!dashing());
+}
+
 console.log('2 contra 2');
 {
   const g = new Game({ mode: '2v2' });

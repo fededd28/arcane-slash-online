@@ -837,7 +837,7 @@ export class Game {
     const me = this.entities.get(id);
     const p = [];
     for (const e of this.entities.values()) {
-      const flags = (e.blocking ? 1 : 0) | (e.imm > 0 ? 2 : 0) | (e.dead ? 4 : 0) | (e.swingT > 0 ? 8 : 0) | (e.moving ? 16 : 0);
+      const flags = (e.blocking ? 1 : 0) | (e.imm > 0 ? 2 : 0) | (e.dead ? 4 : 0) | (e.swingT > 0 ? 8 : 0) | (e.moving ? 16 : 0) | (e.dashT > 0 ? 32 : 0);
       p.push([e.id, r2(e.x), r2(e.y), e.dir, Math.ceil(e.hp), e === me ? Math.floor(e.mp) : -1, flags]);
     }
     const snap = { t: 's', ld: this.leaderId, tk: this.tick, st: Math.round(this.time * 1000), p, ev: this.events };
