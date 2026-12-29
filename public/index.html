@@ -1362,7 +1362,7 @@ body.touch #duel-banner.big { font-size: 64px; }
  </div>
 
 <script type="module">
- import {
+ import { hitsCharacter,
  PROTOCOL_VERSION, TICK_DT, MAX_HP, MAX_MP, LEADER_HP_BONUS, LEADER_MP_BONUS, SPELLS, MAP_SIZE, HALF_MAP, WALL_THICKNESS, OBSTACLES, PLAYER_COLORS,
  SPELL_GLOBAL_INTERVAL, SPELL_MISS_INTERVAL, DASH_COOLDOWN_TOTAL, SHIELD_COOLDOWN, MELEE_INTERVAL, POTION_COOLDOWN_TOTAL,
  clamp, separatePair, stepPlayerMovement, dirFromVector, MAPS, MODE_2V2_ENABLED, DUEL_ROOMS, TEAM_SIZE
@@ -4301,9 +4301,9 @@ function beginConnect(duel = null) {
  for (const e of ents.values()) {
  if (e.id === net.myId || e.dead || !e.seen) continue;
  if (net.mode === '2v2' && (e.team === net.myTeam) !== friendly) continue;
- const dx = Math.abs(worldPos.x - e.x);
+ const dx = worldPos.x - e.x;
  const dy = worldPos.y - e.y;
- if (dx <= 0.44 && dy >= -0.35 && dy <= 1.02) {
+ if (hitsCharacter(DIR_NAMES.indexOf(e.charObj.dir), dx, dy)) {
  const d = Math.hypot(dx, dy - 0.32);
  if (d < closest) { closest = d; hit = e; }
  }
@@ -4328,9 +4328,9 @@ function beginConnect(duel = null) {
  }
  }
 
- const dxSelf = Math.abs(worldPos.x - player.position.x);
+ const dxSelf = worldPos.x - player.position.x;
  const dySelf = worldPos.y - player.position.y;
- const self = spell.cleanse && dxSelf <= 0.44 && dySelf >= -0.35 && dySelf <= 1.02;
+ const self = spell.cleanse && !!playerChar && hitsCharacter(DIR_NAMES.indexOf(playerChar.dir), dxSelf, dySelf);
 
  const hitTarget = self || !!findEnemyAt(worldPos, !!spell.cleanse);
  sendNet({ t: 'cast', id: spell.id, x: r2(worldPos.x), y: r2(worldPos.y), rt: Math.round(renderServerTime()), self: self ? 1 : 0 });

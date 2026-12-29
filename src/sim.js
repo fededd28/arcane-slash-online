@@ -7,7 +7,7 @@ import {
   SPELL_GLOBAL_INTERVAL, SPELL_MISS_INTERVAL, MELEE_INTERVAL, MELEE_DAMAGE, POTION_COOLDOWN_TOTAL, POTION_HP_AMOUNT,
   POTION_MP_AMOUNT, RESPAWN_TIME, BOT_POTION_INTERVAL, BOT_HP_POTION_REACT, BOT_HP_POTION_REACT_COMBO, BOT_COMBO_WINDOW, BOT_DEFEND_HP, BOT_RECOVER_HP, CHARACTER_RADIUS, BASE_SPEED,
   clamp, resolveEnvironmentCollisions, separatePair, stepPlayerMovement, dirFromVector,
-  MAPS, TEAM_SIZE, TEAM_COLORS, ROUNDS_TO_WIN, ROUND_COUNTDOWN
+  MAPS, TEAM_SIZE, TEAM_COLORS, ROUNDS_TO_WIN, ROUND_COUNTDOWN, hitsCharacter
 } from '../public/shared.js';
 
 export const MAX_PLAYERS = 24;
@@ -515,17 +515,17 @@ export class Game {
   // Posición de un personaje en un instante pasado (para compensar el retraso al apuntar)
   posAt(e, t) {
     const h = e.hist;
-    if (!h.length || t >= h[h.length - 1].t) return { x: e.x, y: e.y };
-    if (t <= h[0].t) return { x: h[0].x, y: h[0].y };
+    if (!h.length || t >= h[h.length - 1].t) return { x: e.x, y: e.y, dir: e.dir };
+    if (t <= h[0].t) return { x: h[0].x, y: h[0].y, dir: h[0].dir };
     for (let i = h.length - 1; i > 0; i--) {
       if (h[i - 1].t <= t) {
         const a = h[i - 1];
         const b = h[i];
         const k = (t - a.t) / Math.max(1e-6, b.t - a.t);
-        return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+        return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, dir: b.dir };
       }
     }
-    return { x: e.x, y: e.y };
+    return { x: e.x, y: e.y, dir: e.dir };
   }
 
   // En 2 contra 2, los hechizos de daño solo apuntan a rivales y Disipar solo a compañeros
@@ -535,9 +535,9 @@ export class Game {
     for (const e of this.entities.values()) {
       if (e === caster || e.dead || (this.duel && this.sameTeam(caster, e) !== friendly)) continue;
       const p = this.posAt(e, t);
-      const dx = Math.abs(wx - p.x);
+      const dx = wx - p.x;
       const dy = wy - p.y;
-      if (dx <= 0.44 && dy >= -0.35 && dy <= 1.02) {
+      if (hitsCharacter(p.dir, dx, dy)) {
         const d = Math.hypot(dx, dy - 0.32);
         if (d < closest) { closest = d; hit = e; }
       }
@@ -811,7 +811,7 @@ export class Game {
 
     // Historial de posiciones (para compensar el retraso al apuntar)
     for (const e of list) {
-      e.hist.push({ t: this.time, x: e.x, y: e.y });
+      e.hist.push({ t: this.time, x: e.x, y: e.y, dir: e.dir });
       while (e.hist.length && e.hist[0].t < this.time - HISTORY_SECONDS) e.hist.shift();
     }
 

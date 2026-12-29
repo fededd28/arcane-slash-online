@@ -1,6 +1,6 @@
 // Pruebas de las reglas del servidor (sin Cloudflare): node test/sim-test.mjs
 import { Game, sanitizeName } from '../src/sim.js';
-import { TICK_DT, MAX_HP, MAX_MP, SPELLS, MELEE_DAMAGE, POTION_HP_AMOUNT, POTION_COOLDOWN_TOTAL, BASE_SPEED, RESPAWN_TIME, LEADER_HP_BONUS, LEADER_MP_BONUS, SPELL_GLOBAL_INTERVAL } from '../public/shared.js';
+import { hitsCharacter, TICK_DT, MAX_HP, MAX_MP, SPELLS, MELEE_DAMAGE, POTION_HP_AMOUNT, POTION_COOLDOWN_TOTAL, BASE_SPEED, RESPAWN_TIME, LEADER_HP_BONUS, LEADER_MP_BONUS, SPELL_GLOBAL_INTERVAL } from '../public/shared.js';
 
 let failed = 0;
 let passed = 0;
@@ -302,6 +302,16 @@ console.log('Dash');
   check('sin dash no hay estela', !dashing());
   g.handleInput(p.id, { seq: 1, mx: 1, my: 0, dash: true });
   check('durante el dash el estado lo avisa (para la estela)', !!dashing());
+}
+
+console.log('Zona de golpe: la silueta');
+{
+  const hit = (dx, dy) => [0, 1, 2, 3].every((dir) => hitsCharacter(dir, dx, dy));
+  const miss = (dx, dy) => [0, 1, 2, 3].every((dir) => !hitsCharacter(dir, dx, dy));
+  check('en el pecho pega, mire para donde mire', hit(0, 0.3));
+  check('al costado del cuerpo ya no pega', miss(0.43, 0.9) && miss(-0.43, 0.9) && miss(0.43, -0.2));
+  check('arriba de la capucha no pega', miss(0, 1.02));
+  check('el escudo cuenta (de frente)', hitsCharacter(0, -0.33, 0.2));
 }
 
 console.log('2 contra 2');

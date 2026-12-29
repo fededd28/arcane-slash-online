@@ -76,6 +76,7 @@ Borrando ese bloque vuelve el aspecto anterior (los íconos SVG viejos siguen en
 - Un hechizo que **falla no gasta maná**, pero deja una **espera corta de 0,4 s** (`SPELL_MISS_INTERVAL`; si fuera 0 se podría ametrallar:
   80 efectos/s para todos y apuntar gratis a fuerza bruta). Acertar sí activa el intervalo de 1,2 s. No se puede **petrificar a un petrificado**.
 - Los hechizos **no esperan** a la poción; tras un hechizo la poción espera 0,3 s. Un petrificado **no se empuja**.
+- Un hechizo pega solo si el clic cae sobre la **silueta** del rival (`hitsCharacter` en `public/shared.js`, una por dirección, con escudo y espada). Si cambia el dibujo del personaje, hay que sacarla de nuevo.
 - **Celular:** hay controles táctiles (joystick, botones, arrastrar el hechizo hasta el rival). Se activan con `IS_TOUCH` (puntero principal
   táctil; una notebook con pantalla táctil y mouse usa la interfaz de escritorio). Cada botón de la barra (hechizos, espada, pociones, dash)
   muestra su espera con `setSlotCd`.
